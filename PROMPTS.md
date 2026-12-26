@@ -31,6 +31,7 @@ Bu dosya, ödev geliştirme sürecinde Antigravity IDE'de kullanılan kritik pro
 
 ---
 
+
 ## Prompt 4 — Domain Entity'leri, DbContext, Repository ve SeedData
 - **Kullanılan Slash Command:** `/agent`
 - **Birebir Prompt:**
@@ -39,3 +40,17 @@ Bu dosya, ödev geliştirme sürecinde Antigravity IDE'de kullanılan kritik pro
 1. `RechLee.Domain` altında Entity sınıflarını (`UserProfile`, `Post`, `Like`, `Comment` - 1 seviye `ParentCommentId` destekli, `Follow`) ve `MediaType` enum'unu ekle. Soft Delete destekli temel yapı kullan.
 2. `RechLee.Infrastructure` altında `AppUser : IdentityUser<Guid>`, `AppDbContext`, PostgreSQL yapılandırması, Generic Repository (`IGenericRepository<T>` ve implementasyonu) ve ilk çalıştırmada 1 Admin, 1 User ve örnek gönderi/yorumları ekleyen `SeedData` mekanizmasını yaz.
 3. Sonra `dotnet build` ve `dotnet test` ile doğrula; `kod-duzenleyici` ajanından onay al.
+
+
+---
+
+## Prompt 5 — Application & API Katmanları (DTO, JWT, Identity, Swagger, Testler)
+- **Kullanılan Slash Command:** `/agent`
+- **Birebir Prompt:**
+```text
+/agent yonetici Şimdi `RechLee.Application` ve `RechLee.API` katmanlarını tamamla:
+1. Tüm entity'ler için `record` DTO'lar, servis arayüzleri/implementasyonları ve FluentValidation doğrulamalarını yaz (entity'leri doğrudan API'den döndürme).
+2. ASP.NET Core Identity + JWT (Access & Refresh Token JSON yanıtlı) ile kayıt ol, giriş yap, çıkış yap, token yenileme ve `Admin` / `User` rol bazlı yetkilendirme uç noktalarını ekle.
+3. Gönderi (Keşfet/Takip edilenler, arama, oluşturma, soft delete, HTTP Range 206 destekli medya sunumu), beğeni, 1 seviye yanıtlı yorum (gönderi sahibi yorum silebilmeli), takip/takipçi listeleri ve avatar yükleme uç noktalarını oluştur.
+4. Global Exception Handling middleware, CORS ve Swagger/OpenAPI belgelemesini ekle.
+5. `dotnet build` ve `dotnet test` ile doğrula; `kod-duzenleyici` ajanından onay al.

@@ -2,8 +2,12 @@ using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using RechLee.Application.Abstractions.Identity;
+using RechLee.Application.Abstractions.Media;
 using RechLee.Application.Abstractions.Persistence;
 using RechLee.Infrastructure.Identity;
+using RechLee.Infrastructure.Media;
+using RechLee.Infrastructure.Options;
 using RechLee.Infrastructure.Persistence;
 using RechLee.Infrastructure.Persistence.Repositories;
 using RechLee.Infrastructure.Persistence.Seed;
@@ -23,6 +27,8 @@ public static class DependencyInjection
         ArgumentNullException.ThrowIfNull(configuration);
 
         services.Configure<SeedOptions>(configuration.GetSection(SeedOptions.SectionName));
+        services.Configure<JwtOptions>(configuration.GetSection(JwtOptions.SectionName));
+        services.Configure<MediaStorageOptions>(configuration.GetSection(MediaStorageOptions.SectionName));
 
         var connectionString = configuration.GetConnectionString("DefaultConnection");
         services.AddDbContext<AppDbContext>(options =>
@@ -55,7 +61,22 @@ public static class DependencyInjection
             .AddDefaultTokenProviders();
 
         services.AddScoped<IUnitOfWork>(serviceProvider => serviceProvider.GetRequiredService<AppDbContext>());
+        services.AddScoped<IDatabaseTransactionManager, EfDatabaseTransactionManager>();
         services.AddScoped(typeof(IGenericRepository<>), typeof(GenericRepository<>));
+
+        services.AddScoped<IRefreshTokenRepository, RefreshTokenRepository>();
+        services.AddScoped<IPostReadRepository, PostReadRepository>();
+        services.AddScoped<ICommentReadRepository, CommentReadRepository>();
+        services.AddScoped<IUserReadRepository, UserReadRepository>();
+        services.AddScoped<IAdminReadRepository, AdminReadRepository>();
+        services.AddScoped<ILikeRepository, LikeRepository>();
+        services.AddScoped<IFollowRepository, FollowRepository>();
+
+        services.AddScoped<ICurrentUserService, CurrentUserService>();
+        services.AddScoped<ITokenService, JwtTokenService>();
+        services.AddScoped<IIdentityService, IdentityService>();
+        services.AddSingleton<IMediaStorageService, MagicByteMediaStorageService>();
+
         services.AddScoped<SeedData>();
 
         return services;
