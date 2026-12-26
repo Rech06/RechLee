@@ -1,3 +1,5 @@
+using RechLee.Infrastructure;
+
 namespace RechLee.API;
 
 public partial class Program
@@ -9,6 +11,7 @@ public partial class Program
         builder.Services.AddControllers();
         builder.Services.AddOpenApi();
         builder.Services.AddProblemDetails();
+        builder.Services.AddInfrastructure(builder.Configuration);
 
         var app = builder.Build();
 

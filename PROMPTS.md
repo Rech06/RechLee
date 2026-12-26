@@ -27,3 +27,15 @@ Bu dosya, ödev geliştirme sürecinde Antigravity IDE'de kullanılan kritik pro
 - **Birebir Prompt:**
 ```text
 /agent yonetici Şimdi `src/` altında Clean Architecture katmanlarını (`RechLee.Domain`, `RechLee.Application`, `RechLee.Infrastructure`, `RechLee.API`) ve `tests/RechLee.Tests` xUnit projesini .NET 10 ile oluştur. `git init`, .NET ve Node.js için uygun `.gitignore`, MIT `LICENSE` ve boş `appsettings.example.json` dosyalarını kök dizine ekle. Sonra `dotnet build` ile derlendiğini doğrula.
+
+
+---
+
+## Prompt 4 — Domain Entity'leri, DbContext, Repository ve SeedData
+- **Kullanılan Slash Command:** `/agent`
+- **Birebir Prompt:**
+```text
+/agent yonetici Şimdi RechLee'nin çekirdek veri katmanını oluştur:
+1. `RechLee.Domain` altında Entity sınıflarını (`UserProfile`, `Post`, `Like`, `Comment` - 1 seviye `ParentCommentId` destekli, `Follow`) ve `MediaType` enum'unu ekle. Soft Delete destekli temel yapı kullan.
+2. `RechLee.Infrastructure` altında `AppUser : IdentityUser<Guid>`, `AppDbContext`, PostgreSQL yapılandırması, Generic Repository (`IGenericRepository<T>` ve implementasyonu) ve ilk çalıştırmada 1 Admin, 1 User ve örnek gönderi/yorumları ekleyen `SeedData` mekanizmasını yaz.
+3. Sonra `dotnet build` ve `dotnet test` ile doğrula; `kod-duzenleyici` ajanından onay al.
