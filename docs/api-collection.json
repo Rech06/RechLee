@@ -1,0 +1,1449 @@
+{
+  "info": {
+    "_postman_id": "8f2b9e3c-4d67-4e1a-9a35-10e2d5c4a101",
+    "name": "RechLee API v1",
+    "description": "RechLee dikey Reels videoları ve fotoğraf paylaşım platformu için .NET 10 Web API v1 Postman Koleksiyonu.\n\n- Tüm hatalar RFC 9457 ProblemDetails / ValidationProblemDetails formatında döner (traceId ve errorCode uzantıları ile).\n- Yetkilendirme gerektiren uç noktalar JWT Bearer ({{accessToken}}) kullanır.\n- Akış, yorum ve kullanıcı listeleri cursor tabanlı sayfalama (CursorPagedResponse<T>) kullanır.\n- Medya sunumu HTTP 206 Partial Content Range ve X-Content-Type-Options: nosniff başlıklarını destekler.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://localhost:5103",
+      "type": "string"
+    },
+    {
+      "key": "accessToken",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "refreshToken",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "postId",
+      "value": "11111111-1111-1111-1111-111111111101",
+      "type": "string"
+    },
+    {
+      "key": "commentId",
+      "value": "22222222-2222-2222-2222-222222222201",
+      "type": "string"
+    },
+    {
+      "key": "targetUserId",
+      "value": "00000000-0000-0000-0000-000000000001",
+      "type": "string"
+    },
+    {
+      "key": "username",
+      "value": "rechlee_user",
+      "type": "string"
+    },
+    {
+      "key": "mediaBucket",
+      "value": "videos",
+      "type": "string"
+    },
+    {
+      "key": "mediaFileName",
+      "value": "00000000000000000000000000000001.mp4",
+      "type": "string"
+    }
+  ],
+  "item": [
+    {
+      "name": "Auth",
+      "description": "Kullanıcı kaydı, giriş, SHA-256 Refresh Token rotasyonu, çıkış ve oturum özeti uç noktaları.",
+      "item": [
+        {
+          "name": "Register",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.response.code === 201) {",
+                  "    const data = pm.response.json();",
+                  "    if (data.accessToken) pm.collectionVariables.set('accessToken', data.accessToken);",
+                  "    if (data.refreshToken) pm.collectionVariables.set('refreshToken', data.refreshToken);",
+                  "    if (data.user && data.user.userName) pm.collectionVariables.set('username', data.user.userName);",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "noauth"
+            },
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"userName\": \"demo_creator\",\n  \"email\": \"demo_creator@example.com\",\n  \"displayName\": \"Demo Creator\",\n  \"password\": \"<YOUR_STRONG_PASSWORD>\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/auth/register",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "auth",
+                "register"
+              ]
+            },
+            "description": "Yeni kullanıcı hesabı ve ilişkili UserProfile kaydını atomik transaction içinde oluşturur.\n\nDoğrulama kuralları (RegisterRequestValidator):\n- userName: 3-50 karakter, ^[a-zA-Z0-9_.-]+$, 'me' ve 'search' ayrılmıştır.\n- email: geçerli e-posta, maks 256 karakter.\n- displayName: zorunlu, maks 100 karakter.\n- password: 8-128 karakter; en az 1 büyük harf, 1 küçük harf, 1 rakam ve 1 özel karakter.\n\nYanıtlar: 201 Created (AuthResponse), 400 (ValidationProblemDetails), 409 Conflict (EMAIL_TAKEN / USERNAME_TAKEN), 429 Too Many Requests."
+          },
+          "response": []
+        },
+        {
+          "name": "Login",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.response.code === 200) {",
+                  "    const data = pm.response.json();",
+                  "    if (data.accessToken) pm.collectionVariables.set('accessToken', data.accessToken);",
+                  "    if (data.refreshToken) pm.collectionVariables.set('refreshToken', data.refreshToken);",
+                  "    if (data.user && data.user.userName) pm.collectionVariables.set('username', data.user.userName);",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "noauth"
+            },
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"emailOrUserName\": \"demo_creator\",\n  \"password\": \"<YOUR_STRONG_PASSWORD>\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/auth/login",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "auth",
+                "login"
+              ]
+            },
+            "description": "Kullanıcı adı veya e-posta ve parola ile giriş yaparak JWT AccessToken ve RefreshToken döner.\n\nYanıtlar: 200 OK (AuthResponse), 400 (ValidationProblemDetails), 401 Unauthorized, 403 Forbidden (ACCOUNT_LOCKED - 5 hatalı deneme sonrası 15 dk), 429 Too Many Requests."
+          },
+          "response": []
+        },
+        {
+          "name": "Refresh Token",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.response.code === 200) {",
+                  "    const data = pm.response.json();",
+                  "    if (data.accessToken) pm.collectionVariables.set('accessToken', data.accessToken);",
+                  "    if (data.refreshToken) pm.collectionVariables.set('refreshToken', data.refreshToken);",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "noauth"
+            },
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"refreshToken\": \"{{refreshToken}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/auth/refresh",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "auth",
+                "refresh"
+              ]
+            },
+            "description": "Geçerli Refresh Token ile rotasyon yaparak yeni AccessToken ve RefreshToken çifti üretir. İptal edilmiş bir Refresh Token tekrar kullanılırsa aynı TokenFamilyId altındaki tüm aktif tokenlar iptal edilir.\n\nYanıtlar: 200 OK (AuthResponse), 400 (ValidationProblemDetails), 401 Unauthorized, 429 Too Many Requests."
+          },
+          "response": []
+        },
+        {
+          "name": "Logout",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.response.code === 204) {",
+                  "    pm.collectionVariables.set('accessToken', '');",
+                  "    pm.collectionVariables.set('refreshToken', '');",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"refreshToken\": \"{{refreshToken}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/auth/logout",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "auth",
+                "logout"
+              ]
+            },
+            "description": "Oturumu kapatır ve gönderilen Refresh Token'ı iptal eder. Başka bir kullanıcıya ait Refresh Token iptal edilmeye çalışılırsa 403 Forbidden döner.\n\nYanıtlar: 204 No Content, 400 (ValidationProblemDetails), 401 Unauthorized, 403 Forbidden."
+          },
+          "response": []
+        },
+        {
+          "name": "Get Current User (Me)",
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/auth/me",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "auth",
+                "me"
+              ]
+            },
+            "description": "Oturum açmış kullanıcının özet profil ve rol bilgilerini (AuthUserDto) döner.\n\nYanıtlar: 200 OK (AuthUserDto), 401 Unauthorized."
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "Posts & Reels",
+      "description": "Keşfet/Takip akışları, dikey Reels akışı, gönderi detayı, multipart yükleme ve sahip silme uç noktaları.",
+      "item": [
+        {
+          "name": "Get Feed (Explore / Following)",
+          "request": {
+            "auth": {
+              "type": "noauth"
+            },
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{accessToken}}",
+                "description": "Opsiyonel (feed=Following için zorunludur; Explore için IsLikedByMe/IsFollowingByMe alanlarını doldurur).",
+                "disabled": true
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/posts?feed=Explore&limit=15",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "posts"
+              ],
+              "query": [
+                {
+                  "key": "feed",
+                  "value": "Explore",
+                  "description": "FeedType: Explore (varsayılan, public) veya Following (Authorize gerektirir)."
+                },
+                {
+                  "key": "q",
+                  "value": "",
+                  "description": "Caption, userName veya displayName araması.",
+                  "disabled": true
+                },
+                {
+                  "key": "mediaType",
+                  "value": "Photo",
+                  "description": "MediaType filtresi: ReelsVideo (1) veya Photo (2).",
+                  "disabled": true
+                },
+                {
+                  "key": "cursor",
+                  "value": "",
+                  "description": "Önceki sayfadan dönen Base64Url imleç (nextCursor).",
+                  "disabled": true
+                },
+                {
+                  "key": "limit",
+                  "value": "15",
+                  "description": "Sayfa boyutu (varsayılan 15, sunucu sınırı 1-30)."
+                }
+              ]
+            },
+            "description": "Keşfet (Explore) veya takip edilen kullanıcıların (Following) gönderi akışını cursor sayfalamasıyla döner. feed=Following anonim olarak çağrılırsa 401 Unauthorized döner.\n\nYanıtlar: 200 OK (CursorPagedResponse<PostDto>), 400 (ValidationProblemDetails), 401 Unauthorized."
+          },
+          "response": []
+        },
+        {
+          "name": "Get Reels Feed",
+          "request": {
+            "auth": {
+              "type": "noauth"
+            },
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{accessToken}}",
+                "description": "Opsiyonel: IsLikedByMe ve IsFollowingByMe alanlarını doldurmak için etkinleştirin.",
+                "disabled": true
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/posts/reels?limit=15",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "posts",
+                "reels"
+              ],
+              "query": [
+                {
+                  "key": "cursor",
+                  "value": "",
+                  "description": "Önceki sayfadan dönen Base64Url imleç (nextCursor).",
+                  "disabled": true
+                },
+                {
+                  "key": "limit",
+                  "value": "15",
+                  "description": "Sayfa boyutu (varsayılan 15, sunucu sınırı 1-30)."
+                }
+              ]
+            },
+            "description": "Yalnızca MediaType=ReelsVideo olan gönderileri dikey Reels akışı için cursor sayfalamasıyla döner.\n\nYanıtlar: 200 OK (CursorPagedResponse<PostDto>), 400 (ValidationProblemDetails)."
+          },
+          "response": []
+        },
+        {
+          "name": "Get Post By Id",
+          "request": {
+            "auth": {
+              "type": "noauth"
+            },
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{accessToken}}",
+                "description": "Opsiyonel: IsLikedByMe ve IsFollowingByMe alanlarını doldurmak için etkinleştirin.",
+                "disabled": true
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/posts/{{postId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "posts",
+                "{{postId}}"
+              ]
+            },
+            "description": "Tekil gönderi detayını (PostDto) döner.\n\nYanıtlar: 200 OK (PostDto), 404 Not Found (POST_NOT_FOUND)."
+          },
+          "response": []
+        },
+        {
+          "name": "Create Post (Photo or ReelsVideo)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.response.code === 201) {",
+                  "    const data = pm.response.json();",
+                  "    if (data.id) pm.collectionVariables.set('postId', data.id);",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "formdata",
+              "formdata": [
+                {
+                  "key": "file",
+                  "type": "file",
+                  "src": [],
+                  "description": "Zorunlu medya dosyası. Fotoğraf (.jpg, .jpeg, .png, .webp <= 10 MB) veya Reels videosu (.mp4, .webm <= 50 MB). .svg yasaktır."
+                },
+                {
+                  "key": "thumbnail",
+                  "type": "file",
+                  "src": [],
+                  "description": "Video yüklemelerinde zorunlu ilk kare thumbnail (.jpg, .jpeg, .png, .webp <= 2 MB). Fotoğraf gönderilerinde isteğe bağlıdır."
+                },
+                {
+                  "key": "caption",
+                  "value": "RechLee ilk Reels paylaşımı!",
+                  "type": "text",
+                  "description": "İsteğe bağlı gönderi açıklaması (maks 2200 karakter)."
+                },
+                {
+                  "key": "durationSeconds",
+                  "value": "15",
+                  "type": "text",
+                  "description": "ReelsVideo için zorunlu (1-180 saniye). Photo yüklemesinde boş bırakılmalı veya devre dışı bırakılmalıdır."
+                }
+              ]
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/posts",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "posts"
+              ]
+            },
+            "description": "multipart/form-data ile fotoğraf veya Reels videosu yükler. Dosya uzantısı, Content-Type ve magic-byte imzası doğrulanır; toplam multipart limiti 56 MB'dir.\n\nYanıtlar: 201 Created (PostDto), 400 (ValidationProblemDetails), 401 Unauthorized, 413 Payload Too Large, 429 Too Many Requests."
+          },
+          "response": []
+        },
+        {
+          "name": "Delete Post",
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "DELETE",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/posts/{{postId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "posts",
+                "{{postId}}"
+              ]
+            },
+            "description": "Yalnızca gönderi sahibi tarafından gönderiyi soft delete yapar. Üçüncü kişiler için 403 Forbidden döner.\n\nYanıtlar: 204 No Content, 401 Unauthorized, 403 Forbidden (FORBIDDEN_ACTION), 404 Not Found (POST_NOT_FOUND), 429 Too Many Requests."
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "Likes",
+      "description": "İdempotent gönderi beğenme ve beğeniyi geri alma uç noktaları.",
+      "item": [
+        {
+          "name": "Like Post",
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/posts/{{postId}}/likes",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "posts",
+                "{{postId}}",
+                "likes"
+              ]
+            },
+            "description": "Gönderiyi idempotent olarak beğenir ve güncel LikeStatusDto (postId, isLiked, likeCount) döner.\n\nYanıtlar: 200 OK (LikeStatusDto), 401 Unauthorized, 404 Not Found (POST_NOT_FOUND), 429 Too Many Requests."
+          },
+          "response": []
+        },
+        {
+          "name": "Unlike Post",
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/posts/{{postId}}/likes",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "posts",
+                "{{postId}}",
+                "likes"
+              ]
+            },
+            "description": "Gönderi beğenisini idempotent olarak (Hard Delete) geri alır ve güncel LikeStatusDto döner.\n\nYanıtlar: 200 OK (LikeStatusDto), 401 Unauthorized, 404 Not Found (POST_NOT_FOUND), 429 Too Many Requests."
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "Comments",
+      "description": "Gönderi yorumları, en fazla 1 seviye yanıtlar ve yorum/gönderi sahibi silme uç noktaları.",
+      "item": [
+        {
+          "name": "Get Post Comments",
+          "request": {
+            "auth": {
+              "type": "noauth"
+            },
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/posts/{{postId}}/comments?limit=20",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "posts",
+                "{{postId}}",
+                "comments"
+              ],
+              "query": [
+                {
+                  "key": "cursor",
+                  "value": "",
+                  "description": "Önceki sayfadan dönen Base64Url imleç (nextCursor).",
+                  "disabled": true
+                },
+                {
+                  "key": "limit",
+                  "value": "20",
+                  "description": "Sayfa boyutu (varsayılan 20, sunucu sınırı 1-30)."
+                }
+              ]
+            },
+            "description": "Gönderinin aktif kök yorumlarını ve iç içe 1. seviye yanıtlarını (replies) sayfalı olarak döner.\n\nYanıtlar: 200 OK (CursorPagedResponse<CommentDto>), 400 (ValidationProblemDetails), 404 Not Found (POST_NOT_FOUND)."
+          },
+          "response": []
+        },
+        {
+          "name": "Create Comment (Root & Reply Examples)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.response.code === 201) {",
+                  "    const data = pm.response.json();",
+                  "    if (data.id) pm.collectionVariables.set('commentId', data.id);",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"content\": \"Harika bir paylaşım!\",\n  \"parentCommentId\": null\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/posts/{{postId}}/comments",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "posts",
+                "{{postId}}",
+                "comments"
+              ]
+            },
+            "description": "Gönderiye yeni kök yorum veya mevcut bir kök yoruma 1. seviye yanıt ekler.\n\n- Kök yorum örneği: { \"content\": \"Harika bir paylaşım!\", \"parentCommentId\": null }\n- 1. seviye yanıt örneği: { \"content\": \"Katılıyorum!\", \"parentCommentId\": \"{{commentId}}\" }\n\nDoğrulama ve İş Kuralları:\n- content: zorunlu, maks 1000 karakter.\n- parentCommentId: aynı gönderideki kök yoruma işaret etmelidir; yanıtın yanıtı 422 Unprocessable Entity (MAX_COMMENT_DEPTH_EXCEEDED) ile reddedilir.\n\nYanıtlar: 201 Created (CommentDto), 400 (ValidationProblemDetails), 401 Unauthorized, 404 Not Found, 422 Unprocessable Entity, 429 Too Many Requests."
+          },
+          "response": [
+            {
+              "name": "Root Comment Created (201)",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"content\": \"Harika bir paylaşım!\",\n  \"parentCommentId\": null\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/posts/{{postId}}/comments",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "posts",
+                    "{{postId}}",
+                    "comments"
+                  ]
+                }
+              },
+              "status": "Created",
+              "code": 201,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json; charset=utf-8"
+                }
+              ],
+              "body": "{\n  \"id\": \"22222222-2222-2222-2222-222222222201\",\n  \"postId\": \"11111111-1111-1111-1111-111111111101\",\n  \"content\": \"Harika bir paylaşım!\",\n  \"createdAt\": \"2026-01-01T12:00:00Z\",\n  \"author\": {\n    \"id\": \"00000000-0000-0000-0000-000000000001\",\n    \"userName\": \"demo_creator\",\n    \"displayName\": \"Demo Creator\",\n    \"avatarUrl\": null\n  },\n  \"replies\": []\n}"
+            },
+            {
+              "name": "Reply Comment Created (201)",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"content\": \"Teşekkürler, keyifli seyirler!\",\n  \"parentCommentId\": \"{{commentId}}\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/posts/{{postId}}/comments",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "posts",
+                    "{{postId}}",
+                    "comments"
+                  ]
+                }
+              },
+              "status": "Created",
+              "code": 201,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json; charset=utf-8"
+                }
+              ],
+              "body": "{\n  \"id\": \"22222222-2222-2222-2222-222222222202\",\n  \"postId\": \"11111111-1111-1111-1111-111111111101\",\n  \"content\": \"Teşekkürler, keyifli seyirler!\",\n  \"createdAt\": \"2026-01-01T12:01:00Z\",\n  \"author\": {\n    \"id\": \"00000000-0000-0000-0000-000000000002\",\n    \"userName\": \"rechlee_user\",\n    \"displayName\": \"RechLee Creator\",\n    \"avatarUrl\": null\n  },\n  \"replies\": []\n}"
+            }
+          ]
+        },
+        {
+          "name": "Delete Comment",
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "DELETE",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/comments/{{commentId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "comments",
+                "{{commentId}}"
+              ]
+            },
+            "description": "Yorumu yalnızca yorum sahibi (comment.AuthorId) veya ilgili gönderinin sahibi (post.AuthorId) yetkisiyle soft delete yapar. Kök yorum silinirse aktif yanıtları da soft delete edilir.\n\nYanıtlar: 204 No Content, 401 Unauthorized, 403 Forbidden (FORBIDDEN_ACTION), 404 Not Found (COMMENT_NOT_FOUND), 429 Too Many Requests."
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "Users & Follows",
+      "description": "Kullanıcı arama, profil görüntüleme, kullanıcı gönderi ızgarası, takipçi/takip listeleri, profil/avatar güncelleme ve takip uç noktaları.",
+      "item": [
+        {
+          "name": "Search Users",
+          "request": {
+            "auth": {
+              "type": "noauth"
+            },
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{accessToken}}",
+                "description": "Opsiyonel: IsFollowingByMe alanını doldurmak için etkinleştirin.",
+                "disabled": true
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/users/search?q=rechlee&limit=20",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "users",
+                "search"
+              ],
+              "query": [
+                {
+                  "key": "q",
+                  "value": "rechlee",
+                  "description": "UserName veya DisplayName içinde aranacak metin."
+                },
+                {
+                  "key": "cursor",
+                  "value": "",
+                  "description": "Önceki sayfadan dönen Base64Url imleç (nextCursor).",
+                  "disabled": true
+                },
+                {
+                  "key": "limit",
+                  "value": "20",
+                  "description": "Sayfa boyutu (varsayılan 20, sunucu sınırı 1-30)."
+                }
+              ]
+            },
+            "description": "Kullanıcı adı veya görünen ada göre kullanıcıları arar.\n\nYanıtlar: 200 OK (CursorPagedResponse<UserSummaryDto>), 400 (ValidationProblemDetails)."
+          },
+          "response": []
+        },
+        {
+          "name": "Get User Profile",
+          "request": {
+            "auth": {
+              "type": "noauth"
+            },
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{accessToken}}",
+                "description": "Opsiyonel: IsFollowingByMe alanını doldurmak için etkinleştirin.",
+                "disabled": true
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/users/{{username}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "users",
+                "{{username}}"
+              ]
+            },
+            "description": "Kullanıcı adına göre herkese açık profil özetini (UserProfileDto) döner.\n\nYanıtlar: 200 OK (UserProfileDto), 404 Not Found (USER_NOT_FOUND)."
+          },
+          "response": []
+        },
+        {
+          "name": "Get User Posts",
+          "request": {
+            "auth": {
+              "type": "noauth"
+            },
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{accessToken}}",
+                "description": "Opsiyonel: IsLikedByMe ve IsFollowingByMe alanlarını doldurmak için etkinleştirin.",
+                "disabled": true
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/users/{{username}}/posts?limit=15",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "users",
+                "{{username}}",
+                "posts"
+              ],
+              "query": [
+                {
+                  "key": "mediaType",
+                  "value": "ReelsVideo",
+                  "description": "Opsiyonel MediaType filtresi: ReelsVideo (1) veya Photo (2).",
+                  "disabled": true
+                },
+                {
+                  "key": "cursor",
+                  "value": "",
+                  "description": "Önceki sayfadan dönen Base64Url imleç (nextCursor).",
+                  "disabled": true
+                },
+                {
+                  "key": "limit",
+                  "value": "15",
+                  "description": "Sayfa boyutu (varsayılan 15, sunucu sınırı 1-30)."
+                }
+              ]
+            },
+            "description": "Kullanıcının gönderi ve Reels ızgarasını cursor sayfalamasıyla döner.\n\nYanıtlar: 200 OK (CursorPagedResponse<PostDto>), 400 (ValidationProblemDetails), 404 Not Found (USER_NOT_FOUND)."
+          },
+          "response": []
+        },
+        {
+          "name": "Get User Followers",
+          "request": {
+            "auth": {
+              "type": "noauth"
+            },
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{accessToken}}",
+                "description": "Opsiyonel: IsFollowingByMe alanını doldurmak için etkinleştirin.",
+                "disabled": true
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/users/{{username}}/followers?limit=20",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "users",
+                "{{username}}",
+                "followers"
+              ],
+              "query": [
+                {
+                  "key": "cursor",
+                  "value": "",
+                  "description": "Önceki sayfadan dönen Base64Url imleç (nextCursor).",
+                  "disabled": true
+                },
+                {
+                  "key": "limit",
+                  "value": "20",
+                  "description": "Sayfa boyutu (varsayılan 20, sunucu sınırı 1-30)."
+                }
+              ]
+            },
+            "description": "Kullanıcının takipçilerini sayfalı olarak listeler.\n\nYanıtlar: 200 OK (CursorPagedResponse<UserSummaryDto>), 400 (ValidationProblemDetails), 404 Not Found (USER_NOT_FOUND)."
+          },
+          "response": []
+        },
+        {
+          "name": "Get User Following",
+          "request": {
+            "auth": {
+              "type": "noauth"
+            },
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{accessToken}}",
+                "description": "Opsiyonel: IsFollowingByMe alanını doldurmak için etkinleştirin.",
+                "disabled": true
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/users/{{username}}/following?limit=20",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "users",
+                "{{username}}",
+                "following"
+              ],
+              "query": [
+                {
+                  "key": "cursor",
+                  "value": "",
+                  "description": "Önceki sayfadan dönen Base64Url imleç (nextCursor).",
+                  "disabled": true
+                },
+                {
+                  "key": "limit",
+                  "value": "20",
+                  "description": "Sayfa boyutu (varsayılan 20, sunucu sınırı 1-30)."
+                }
+              ]
+            },
+            "description": "Kullanıcının takip ettiği hesapları sayfalı olarak listeler.\n\nYanıtlar: 200 OK (CursorPagedResponse<UserSummaryDto>), 400 (ValidationProblemDetails), 404 Not Found (USER_NOT_FOUND)."
+          },
+          "response": []
+        },
+        {
+          "name": "Update My Profile",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.response.code === 200) {",
+                  "    const data = pm.response.json();",
+                  "    if (data.userName) pm.collectionVariables.set('username', data.userName);",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"userName\": \"demo_creator\",\n  \"displayName\": \"Demo Creator\",\n  \"bio\": \"RechLee üzerinde Reels ve fotoğraf paylaşımları.\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/users/me",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "users",
+                "me"
+              ]
+            },
+            "description": "Oturum açmış kullanıcının userName, displayName ve bio bilgilerini günceller; userName değişikliği AspNetUsers ve UserProfiles üzerinde atomik transaction içinde senkronize edilir.\n\nDoğrulama kuralları (UpdateProfileRequestValidator):\n- userName: 3-50 karakter, ^[a-zA-Z0-9_.-]+$, 'me' ve 'search' yasaktır.\n- displayName: zorunlu, maks 100 karakter.\n- bio: opsiyonel, maks 500 karakter.\n\nYanıtlar: 200 OK (UserProfileDto), 400 (ValidationProblemDetails), 401 Unauthorized, 409 Conflict (USERNAME_TAKEN), 429 Too Many Requests."
+          },
+          "response": []
+        },
+        {
+          "name": "Update My Avatar",
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "formdata",
+              "formdata": [
+                {
+                  "key": "file",
+                  "type": "file",
+                  "src": [],
+                  "description": "Zorunlu profil fotoğrafı (.jpg, .jpeg, .png, .webp <= 5 MB). .svg yasaktır."
+                }
+              ]
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/users/me/avatar",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "users",
+                "me",
+                "avatar"
+              ]
+            },
+            "description": "multipart/form-data ile profil fotoğrafını günceller (maks 5 MB görsel, multipart limiti 6 MB). Önceki avatar dosyası güvenli şekilde temizlenir.\n\nYanıtlar: 200 OK (UserProfileDto), 400 (ValidationProblemDetails), 401 Unauthorized, 413 Payload Too Large, 429 Too Many Requests."
+          },
+          "response": []
+        },
+        {
+          "name": "Follow User",
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/users/{{targetUserId}}/follow",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "users",
+                "{{targetUserId}}",
+                "follow"
+              ]
+            },
+            "description": "Hedef kullanıcıyı idempotent olarak takip eder. Kendi kendini takip etme girişimi 422 Unprocessable Entity (SELF_FOLLOW_NOT_ALLOWED) döner.\n\nYanıtlar: 200 OK (FollowStatusDto), 401 Unauthorized, 404 Not Found (USER_NOT_FOUND), 422 Unprocessable Entity, 429 Too Many Requests."
+          },
+          "response": []
+        },
+        {
+          "name": "Unfollow User",
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/users/{{targetUserId}}/follow",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "users",
+                "{{targetUserId}}",
+                "follow"
+              ]
+            },
+            "description": "Hedef kullanıcıyı idempotent olarak (Hard Delete) takipten çıkar ve güncel FollowStatusDto döner.\n\nYanıtlar: 200 OK (FollowStatusDto), 401 Unauthorized, 404 Not Found (USER_NOT_FOUND), 422 Unprocessable Entity, 429 Too Many Requests."
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "Media",
+      "description": "HTTP 206 Partial Content Range destekli güvenli medya ve thumbnail sunum uç noktası.",
+      "item": [
+        {
+          "name": "Get Media (Range 206 Supported)",
+          "request": {
+            "auth": {
+              "type": "noauth"
+            },
+            "method": "GET",
+            "header": [
+              {
+                "key": "Range",
+                "value": "bytes=0-1023",
+                "description": "HTTP 206 Partial Content video akış parçası isteği."
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/media/{{mediaBucket}}/{{mediaFileName}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "media",
+                "{{mediaBucket}}",
+                "{{mediaFileName}}"
+              ]
+            },
+            "description": "Doğrulanmış medya veya thumbnail dosyasını X-Content-Type-Options: nosniff başlığı ve HTTP 206 Range desteği ile sunar.\n\nİzin verilen bucket değerleri (MediaConstants): videos, photos, thumbnails, avatars.\nDosya adı formatı: ^[a-fA-F0-9]{32}\\.(mp4|webm|jpg|jpeg|png|webp)$\n\nYanıtlar: 200 OK, 206 Partial Content, 404 Not Found (MEDIA_NOT_FOUND)."
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "Admin",
+      "description": "Yalnızca Admin rolüne sahip kullanıcılara açık sistem özeti ve moderasyon uç noktaları.",
+      "item": [
+        {
+          "name": "Get Admin Overview",
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/admin/overview",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "admin",
+                "overview"
+              ]
+            },
+            "description": "Sistem geneli aktif kullanıcı, gönderi, Reels video, fotoğraf, yorum, beğeni ve takip sayılarını (AdminOverviewDto) döner. Admin rolü zorunludur.\n\nYanıtlar: 200 OK (AdminOverviewDto), 401 Unauthorized, 403 Forbidden (FORBIDDEN_ACTION / ADMIN_REQUIRED)."
+          },
+          "response": []
+        },
+        {
+          "name": "Admin Delete Post",
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "DELETE",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/admin/posts/{{postId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "admin",
+                "posts",
+                "{{postId}}"
+              ]
+            },
+            "description": "Herhangi bir gönderiyi Admin moderasyon yetkisiyle soft delete yapar.\n\nYanıtlar: 204 No Content, 401 Unauthorized, 403 Forbidden (FORBIDDEN_ACTION / ADMIN_REQUIRED), 404 Not Found (POST_NOT_FOUND)."
+          },
+          "response": []
+        }
+      ]
+    }
+  ]
+}

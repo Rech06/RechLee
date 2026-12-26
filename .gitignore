@@ -54,6 +54,7 @@ secrets.json
 # Local media uploads (outside wwwroot)
 uploads/
 storage/
+App_Data/
 
 # ================================
 # Node.js / Next.js (Frontend)
