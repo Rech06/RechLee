@@ -6,8 +6,8 @@ Bu dosya, ödev geliştirme sürecinde Antigravity IDE'de kullanılan kritik pro
 
 ## Prompt 1 — Çoklu Ajan, Skill ve Rule Mimarisi
 - **Kullanılan Slash Command:** `/plan`
-- **Birebir Prompt:**
-```text
+
+
 /plan RechLee projesi için TikTok ve Instagram benzeri, kısa dikey video (Reels) ve fotoğraf paylaşılabilen, beğeni, yorum ve takip özellikli bir sosyal medya platformu geliştiriyoruz. Teknoloji yığını: Backend C# / .NET 10 Clean Architecture RESTful API (EF Core, ASP.NET Core Identity, JWT, FluentValidation, Swagger, xUnit), Frontend Next.js + Bootstrap 5 (mobile-first responsive).
 
 Önce hiçbir uygulama kodu yazmadan kök dizinde `AGENTS.md`, `.agent/agents/` altında 1 yönetici (`yonetici.md`) + 4 uzman ajan (`mimar.md`, `gelistirici.md`, `tasarimci.md`, `kod-duzenleyici.md` - salt okunur denetçi), `.agent/skills/` altında 5 adet `SKILL.md` (`clean-architecture`, `api-ve-dto`, `identity-guvenlik`, `responsive-reels-ui`, `solid-ve-test`) ve `.agent/rules/` altında 5 adet kural dosyası (`01-kodlama-standartlari.md`, `02-dto-ve-guvenlik.md`, `03-veritabani-ve-migration.md`, `04-hata-yonetimi.md`, `05-ui-ve-responsive.md`) oluştur. Her ajan ve skill dosyasının en üstündeki YAML bloğunda (`---`) en az `name` ve `description` alanları yer alsın.
@@ -16,16 +16,16 @@ Bu dosya, ödev geliştirme sürecinde Antigravity IDE'de kullanılan kritik pro
 
 ## Prompt 2 — Mimari, İlişki ve Güvenlik İncelemesi
 - **Kullanılan Slash Command:** `/grill-me`
-- **Birebir Prompt:**
-```text
-/grill-me Oluşturduğun RechLee Clean Architecture yapısını, veritabanı ilişkilerini (AppUser, Post, Like, Comment, Follow) ve API uç noktalarını incele. Eksik veya güvenlik riski olabilecek bir nokta var mı? Varsa bana sor ve netleştirelim.
 
+
+/grill-me Oluşturduğun RechLee Clean Architecture yapısını, veritabanı ilişkilerini (AppUser, Post, Like, Comment, Follow) ve API uç noktalarını incele. Eksik veya güvenlik riski olabilecek bir nokta var mı? Varsa bana sor ve netleştirelim.
+**
 ---
 
 ## Prompt 3 — Clean Architecture İskeleti, Git ve Test Altyapısı
 - **Kullanılan Slash Command:** `/agent`
-- **Birebir Prompt:**
-```text
+
+
 /agent yonetici Şimdi `src/` altında Clean Architecture katmanlarını (`RechLee.Domain`, `RechLee.Application`, `RechLee.Infrastructure`, `RechLee.API`) ve `tests/RechLee.Tests` xUnit projesini .NET 10 ile oluştur. `git init`, .NET ve Node.js için uygun `.gitignore`, MIT `LICENSE` ve boş `appsettings.example.json` dosyalarını kök dizine ekle. Sonra `dotnet build` ile derlendiğini doğrula.
 
 
@@ -34,8 +34,8 @@ Bu dosya, ödev geliştirme sürecinde Antigravity IDE'de kullanılan kritik pro
 
 ## Prompt 4 — Domain Entity'leri, DbContext, Repository ve SeedData
 - **Kullanılan Slash Command:** `/agent`
-- **Birebir Prompt:**
-```text
+
+
 /agent yonetici Şimdi RechLee'nin çekirdek veri katmanını oluştur:
 1. `RechLee.Domain` altında Entity sınıflarını (`UserProfile`, `Post`, `Like`, `Comment` - 1 seviye `ParentCommentId` destekli, `Follow`) ve `MediaType` enum'unu ekle. Soft Delete destekli temel yapı kullan.
 2. `RechLee.Infrastructure` altında `AppUser : IdentityUser<Guid>`, `AppDbContext`, PostgreSQL yapılandırması, Generic Repository (`IGenericRepository<T>` ve implementasyonu) ve ilk çalıştırmada 1 Admin, 1 User ve örnek gönderi/yorumları ekleyen `SeedData` mekanizmasını yaz.
@@ -46,11 +46,29 @@ Bu dosya, ödev geliştirme sürecinde Antigravity IDE'de kullanılan kritik pro
 
 ## Prompt 5 — Application & API Katmanları (DTO, JWT, Identity, Swagger, Testler)
 - **Kullanılan Slash Command:** `/agent`
-- **Birebir Prompt:**
-```text
+
+
 /agent yonetici Şimdi `RechLee.Application` ve `RechLee.API` katmanlarını tamamla:
 1. Tüm entity'ler için `record` DTO'lar, servis arayüzleri/implementasyonları ve FluentValidation doğrulamalarını yaz (entity'leri doğrudan API'den döndürme).
 2. ASP.NET Core Identity + JWT (Access & Refresh Token JSON yanıtlı) ile kayıt ol, giriş yap, çıkış yap, token yenileme ve `Admin` / `User` rol bazlı yetkilendirme uç noktalarını ekle.
 3. Gönderi (Keşfet/Takip edilenler, arama, oluşturma, soft delete, HTTP Range 206 destekli medya sunumu), beğeni, 1 seviye yanıtlı yorum (gönderi sahibi yorum silebilmeli), takip/takipçi listeleri ve avatar yükleme uç noktalarını oluştur.
 4. Global Exception Handling middleware, CORS ve Swagger/OpenAPI belgelemesini ekle.
 5. `dotnet build` ve `dotnet test` ile doğrula; `kod-duzenleyici` ajanından onay al.
+
+---
+
+## Prompt 6 — Next.js Frontend, BFF Auth Proxy ve Responsive Reels Arayüzü
+- **Kullanılan Slash Command:** `/agent`
+
+
+
+/agent yonetici Şimdi `src/RechLee.Web` altında Next.js (App Router, TypeScript) ve Bootstrap 5 kullanarak RechLee'nin responsive web ve mobil arayüzünü oluştur:
+1. Mimari ve Güvenlik: Doğrudan veritabanına erişme; yalnızca `RechLee.API` ile iletişim kur. `/grill-me` kararımıza uygun olarak Next.js Route Handlers üzerinden BFF Proxy kur ve JWT Access/Refresh token'ları `HttpOnly`, `SameSite=Lax` cookie içinde güvenle sakla. `.env.example` dosyasını ekle.
+2. Tasarım (TikTok/Instagram tarzı): Karanlık tema destekli, mobile-first tasarım yap. Mobilde sabit alt navigasyon çubuğu, masaüstünde sol yan menü kullan.
+3. Sayfalar ve Özellikler:
+   - Giriş Yap / Kayıt Ol sayfaları
+   - Ana Akış (Keşfet / Takip Edilenler sekmeleri, `scroll-snap-type: y mandatory` ile dikey Reels/fotoğraf akışı, beğeni butonu, 1 seviye yanıtlı yorum çekmecesi/modalı)
+   - Gönderi Oluşturma (görsel veya video + istemci tarafında ilk kare thumbnail çıkarıp birlikte yükleme)
+   - Profil Sayfası (avatar, biyografi, takip/takipten çık, takipçi/takip edilen listeleri ve 3'lü medya ızgarası)
+   - Arama Sayfası (kullanıcı ve gönderi arama)
+4. Tüm ekranlarda 375px mobil ve 1440px masaüstü genişliğinde yatay taşma olmamasına dikkat et. Son olarak `npm run build` ile derlendiğini doğrula ve `kod-duzenleyici` ajanından onay al.
