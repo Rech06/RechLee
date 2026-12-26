@@ -1,0 +1,93 @@
+# ================================
+# .NET 10 / Visual Studio / Rider
+# ================================
+[Bb]in/
+[Oo]bj/
+[Dd]ebug/
+[Rr]elease/
+x64/
+x86/
+[Aa][Rr][Mm]/
+[Aa][Rr][Mm]64/
+bld/
+[Ll]og/
+[Ll]ogs/
+artifacts/
+
+.vs/
+.vscode/
+.idea/
+*.rsuser
+*.suo
+*.user
+*.userosscache
+*.sln.docstates
+*.userprefs
+mono_crash.*
+
+# Test & Coverage
+[Tt]est[Rr]esult*/
+[Bb]uild[Ll]og.*
+coverage/
+coverage*/
+*.coverage
+*.coveragexml
+*.trx
+*.dotCover
+OpenCover.xml
+
+# NuGet
+*.nupkg
+*.snupkg
+**/[Pp]ackages/*
+!**/[Pp]ackages/build/
+project.lock.json
+project.fragment.lock.json
+*.nuget.props
+*.nuget.targets
+
+# Environment-specific ASP.NET Core configuration (keep appsettings.json & appsettings.example.json)
+appsettings.*.json
+!appsettings.example.json
+secrets.json
+
+# Local media uploads (outside wwwroot)
+uploads/
+storage/
+
+# ================================
+# Node.js / Next.js (Frontend)
+# ================================
+node_modules/
+.next/
+out/
+dist/
+build/
+.vercel/
+*.tsbuildinfo
+next-env.d.ts
+
+# Environment files (keep .env.example)
+.env
+.env.*
+!.env.example
+
+# Package manager logs & caches
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+.pnpm-store/
+.npm/
+.eslintcache
+
+# ================================
+# OS & Temp Files
+# ================================
+.DS_Store
+Thumbs.db
+Desktop.ini
+*.tmp
+*.bak
+*.swp
+*~

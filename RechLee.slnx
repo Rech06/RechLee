@@ -1,0 +1,11 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/RechLee.API/RechLee.API.csproj" />
+    <Project Path="src/RechLee.Application/RechLee.Application.csproj" />
+    <Project Path="src/RechLee.Domain/RechLee.Domain.csproj" />
+    <Project Path="src/RechLee.Infrastructure/RechLee.Infrastructure.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/RechLee.Tests/RechLee.Tests.csproj" />
+  </Folder>
+</Solution>

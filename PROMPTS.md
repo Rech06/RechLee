@@ -1,0 +1,29 @@
+# RechLee — Yapay Zeka Prompt Günlüğü
+
+Bu dosya, ödev geliştirme sürecinde Antigravity IDE'de kullanılan kritik promptları, slash command'leri, üretilen çıktıların özetini ve yapılan manuel kontrolleri kayıt altına alır.
+
+---
+
+## Prompt 1 — Çoklu Ajan, Skill ve Rule Mimarisi
+- **Kullanılan Slash Command:** `/plan`
+- **Birebir Prompt:**
+```text
+/plan RechLee projesi için TikTok ve Instagram benzeri, kısa dikey video (Reels) ve fotoğraf paylaşılabilen, beğeni, yorum ve takip özellikli bir sosyal medya platformu geliştiriyoruz. Teknoloji yığını: Backend C# / .NET 10 Clean Architecture RESTful API (EF Core, ASP.NET Core Identity, JWT, FluentValidation, Swagger, xUnit), Frontend Next.js + Bootstrap 5 (mobile-first responsive).
+
+Önce hiçbir uygulama kodu yazmadan kök dizinde `AGENTS.md`, `.agent/agents/` altında 1 yönetici (`yonetici.md`) + 4 uzman ajan (`mimar.md`, `gelistirici.md`, `tasarimci.md`, `kod-duzenleyici.md` - salt okunur denetçi), `.agent/skills/` altında 5 adet `SKILL.md` (`clean-architecture`, `api-ve-dto`, `identity-guvenlik`, `responsive-reels-ui`, `solid-ve-test`) ve `.agent/rules/` altında 5 adet kural dosyası (`01-kodlama-standartlari.md`, `02-dto-ve-guvenlik.md`, `03-veritabani-ve-migration.md`, `04-hata-yonetimi.md`, `05-ui-ve-responsive.md`) oluştur. Her ajan ve skill dosyasının en üstündeki YAML bloğunda (`---`) en az `name` ve `description` alanları yer alsın.
+
+---
+
+## Prompt 2 — Mimari, İlişki ve Güvenlik İncelemesi
+- **Kullanılan Slash Command:** `/grill-me`
+- **Birebir Prompt:**
+```text
+/grill-me Oluşturduğun RechLee Clean Architecture yapısını, veritabanı ilişkilerini (AppUser, Post, Like, Comment, Follow) ve API uç noktalarını incele. Eksik veya güvenlik riski olabilecek bir nokta var mı? Varsa bana sor ve netleştirelim.
+
+---
+
+## Prompt 3 — Clean Architecture İskeleti, Git ve Test Altyapısı
+- **Kullanılan Slash Command:** `/agent`
+- **Birebir Prompt:**
+```text
+/agent yonetici Şimdi `src/` altında Clean Architecture katmanlarını (`RechLee.Domain`, `RechLee.Application`, `RechLee.Infrastructure`, `RechLee.API`) ve `tests/RechLee.Tests` xUnit projesini .NET 10 ile oluştur. `git init`, .NET ve Node.js için uygun `.gitignore`, MIT `LICENSE` ve boş `appsettings.example.json` dosyalarını kök dizine ekle. Sonra `dotnet build` ile derlendiğini doğrula.
