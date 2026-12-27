@@ -131,8 +131,17 @@ npm run build
 
 ![Ana Ekran](assets/ana-ekran.png)
 ![Mesajlar ve Arama](assets/message-ekran.png)
-![Mobil Mesajlar Görünümü](assets/tel-message-ekran.jpg)
-![Mobil Profil Görünümü](assets/tel-profil-ekran.jpg)
+## 6. Ekran Görüntüleri
+
+### Masaüstü Görünümleri
+![Ana Ekran](assets/ana-ekran.png)
+![Mesajlar ve Arama](assets/message-ekran.png)
+
+### Mobil Görünümleri
+<p align="left">
+  <img src="assets/tel-message-ekran.jpg" alt="Mobil Mesajlar Görünümü" width="280" />
+  <img src="assets/tel-profil-ekran.jpg" alt="Mobil Profil Görünümü" width="280" />
+</p>
 
 ---
 
