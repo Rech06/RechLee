@@ -4,12 +4,13 @@ using RechLee.API.Hubs;
 using RechLee.API.Options;
 using RechLee.Application;
 using RechLee.Infrastructure;
+using RechLee.Infrastructure.Persistence.Seed;
 
 namespace RechLee.API;
 
 public partial class Program
 {
-    public static void Main(string[] args)
+    public static async Task Main(string[] args)
     {
         var builder = WebApplication.CreateBuilder(args);
 
@@ -49,6 +50,13 @@ public partial class Program
         app.MapControllers();
         app.MapHub<ChatHub>("/hubs/chat");
 
-        app.Run();
+        // Uygulama açılışında şifreler tanımlıysa SeedData'yı idempotent olarak çalıştırır.
+        using (var scope = app.Services.CreateScope())
+        {
+            var seedData = scope.ServiceProvider.GetRequiredService<SeedData>();
+            await seedData.SeedAsync();
+        }
+
+        await app.RunAsync();
     }
 }
