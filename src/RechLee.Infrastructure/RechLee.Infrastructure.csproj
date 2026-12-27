@@ -5,6 +5,7 @@
   </ItemGroup>
 
   <ItemGroup>
+    <PackageReference Include="CloudinaryDotNet" Version="1.29.3" />
     <PackageReference Include="Microsoft.AspNetCore.Authentication.JwtBearer" Version="10.0.16" />
     <PackageReference Include="Microsoft.AspNetCore.Identity.EntityFrameworkCore" Version="10.0.16" />
     <PackageReference Include="Microsoft.Bcl.Cryptography" Version="10.0.16" />
@@ -14,6 +15,10 @@
   <ItemGroup>
     <ProjectReference Include="..\RechLee.Application\RechLee.Application.csproj" />
     <ProjectReference Include="..\RechLee.Domain\RechLee.Domain.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="RechLee.Tests" />
   </ItemGroup>
 
   <PropertyGroup>

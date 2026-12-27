@@ -29,6 +29,7 @@ public static class DependencyInjection
         services.Configure<SeedOptions>(configuration.GetSection(SeedOptions.SectionName));
         services.Configure<JwtOptions>(configuration.GetSection(JwtOptions.SectionName));
         services.Configure<MediaStorageOptions>(configuration.GetSection(MediaStorageOptions.SectionName));
+        services.Configure<CloudinaryOptions>(configuration.GetSection(CloudinaryOptions.SectionName));
 
         var connectionString = configuration.GetConnectionString("DefaultConnection");
         services.AddDbContext<AppDbContext>(options =>
@@ -76,7 +77,27 @@ public static class DependencyInjection
         services.AddScoped<ICurrentUserService, CurrentUserService>();
         services.AddScoped<ITokenService, JwtTokenService>();
         services.AddScoped<IIdentityService, IdentityService>();
-        services.AddSingleton<IMediaStorageService, MagicByteMediaStorageService>();
+
+        var cloudinaryOptions = configuration
+            .GetSection(CloudinaryOptions.SectionName)
+            .Get<CloudinaryOptions>() ?? new CloudinaryOptions();
+
+        if (!string.IsNullOrWhiteSpace(cloudinaryOptions.CloudName))
+        {
+            if (string.IsNullOrWhiteSpace(cloudinaryOptions.ApiKey) ||
+                string.IsNullOrWhiteSpace(cloudinaryOptions.ApiSecret))
+            {
+                throw new InvalidOperationException(
+                    "Cloudinary:CloudName yapılandırıldığında Cloudinary:ApiKey ve Cloudinary:ApiSecret zorunludur.");
+            }
+
+            services.AddSingleton<ICloudinaryGateway, CloudinaryGateway>();
+            services.AddSingleton<IMediaStorageService, CloudinaryMediaStorageService>();
+        }
+        else
+        {
+            services.AddSingleton<IMediaStorageService, MagicByteMediaStorageService>();
+        }
 
         services.AddScoped<SeedData>();
 

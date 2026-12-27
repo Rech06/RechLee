@@ -54,7 +54,7 @@ public partial class Program
         using (var scope = app.Services.CreateScope())
         {
             var seedData = scope.ServiceProvider.GetRequiredService<SeedData>();
-            await seedData.SeedAsync();
+            await seedData.SeedAsync(app.Lifetime.ApplicationStopping);
         }
 
         await app.RunAsync();

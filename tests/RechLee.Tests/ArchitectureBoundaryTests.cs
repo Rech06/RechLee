@@ -20,6 +20,7 @@ public sealed class ArchitectureBoundaryTests
         "Microsoft.AspNetCore",
         "Microsoft.Extensions.Identity",
         "Microsoft.AspNetCore.Identity",
+        "CloudinaryDotNet",
         ApplicationAssemblyName,
         InfrastructureAssemblyName,
         ApiAssemblyName
@@ -33,6 +34,7 @@ public sealed class ArchitectureBoundaryTests
         "Microsoft.AspNetCore.SignalR",
         "Microsoft.Extensions.Identity",
         "Microsoft.AspNetCore.Identity",
+        "CloudinaryDotNet",
         InfrastructureAssemblyName,
         ApiAssemblyName
     ];

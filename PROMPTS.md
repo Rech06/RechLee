@@ -139,3 +139,23 @@ Bu dosya, ödev geliştirme sürecinde Antigravity IDE'de kullanılan kritik pro
 
 
 
+## Prompt 10 — Kalıcı Medya Depolama (Cloudinary) ve Otomatik SeedData Çalıştırma
+**Kullanılan slash command:** `/agent`
+
+/agent yonetici RechLee projesini canlı ortam (Render) için kalıcı ve eksiksiz hale getirmek amacıyla şu iki görevi uygula:
+
+1. Kalıcı Medya Depolama (Cloudinary):
+  - Backend: `RechLee.Infrastructure` projesine `CloudinaryDotNet` NuGet paketini ekle.
+  - `CloudinaryOptions` (`CloudName`, `ApiKey`, `ApiSecret`) sınıfını oluştur ve `appsettings` / `Environment` üzerinden (`Cloudinary` section) bağla.
+  - Mevcut `IMediaStorageService` arayüzünü uygulayan `CloudinaryMediaStorageService` sınıfını yaz; mevcut magic-byte doğrulama ve boyut sınırlarını (`Photo <= 10 MB`, `ReelsVideo <= 50 MB`, `Thumbnail <= 2 MB`, `Avatar <= 5 MB`) koru.
+  - `Cloudinary:CloudName` tanımlıysa DI'da `CloudinaryMediaStorageService`'i, tanımlı değilse yerel geliştirme ve testlerin bozulmaması için mevcut `MagicByteMediaStorageService`'i kullan.
+
+2. Otomatik SeedData Çalıştırma (`Program.cs`):
+  - `RechLee.API/Program.cs` içinde `app.Build();` sonrasında bir scope açarak `SeedData.SeedAsync()` metodunu idempotent olarak çağır (şifreler tanımlı değilse mevcut davranıştaki gibi uyarı loglayıp atlasın).
+
+3. Doğrulama:
+  - Backend (`dotnet build RechLee.slnx` ve `dotnet test RechLee.slnx`) ile tüm testlerin geçtiğini doğrula.
+  - `kod-duzenleyici` ajanından onay al.
+  - Bu yeni prompt'u da `PROMPTS.md` dosyasına ekle.
+
+----
