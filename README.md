@@ -127,13 +127,8 @@ npm run build
 
 ---
 
+
 ## 6. Ekran Görüntüleri
-
-![Ana Ekran](assets/ana-ekran.png)
-![Mesajlar ve Arama](assets/message-ekran.png)
-## 6. Ekran Görüntüleri
-
-
 
 <p align="left">
 
