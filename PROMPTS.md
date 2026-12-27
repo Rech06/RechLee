@@ -72,3 +72,14 @@ Bu dosya, ödev geliştirme sürecinde Antigravity IDE'de kullanılan kritik pro
    - Profil Sayfası (avatar, biyografi, takip/takipten çık, takipçi/takip edilen listeleri ve 3'lü medya ızgarası)
    - Arama Sayfası (kullanıcı ve gönderi arama)
 4. Tüm ekranlarda 375px mobil ve 1440px masaüstü genişliğinde yatay taşma olmamasına dikkat et. Son olarak `npm run build` ile derlendiğini doğrula ve `kod-duzenleyici` ajanından onay al.
+
+---
+
+## Prompt 7 — README.md, ER Diyagramı, Postman Koleksiyonu ve Depo Hijyeni
+- **Kullanılan Slash Command:** `/agent`
+
+
+/agent yonetici Ödev yönergesindeki GitHub ve dokümantasyon standartlarını tamamla:
+1. `docs/` klasörüne Mermaid formatında bir ER diyagramı (`docs/er-diagram.md`) ve temel API uç noktalarını içeren bir Postman koleksiyonu (`docs/api-collection.json`) ekle.
+2. Kök dizinde kapsamlı bir `README.md` oluştur. En üst bölümde tıklanabilir Canlı Demo ve Canlı API / Swagger linkleri için açık yer tutucular bulunsun. İçerikte: proje özeti, temel özellikler, mimari açıklama (ER diyagramı bağlantılı), kullanılan teknolojiler ve AI araçları, yerel kurulum adımları, masaüstü ve mobil ekran görüntüleri bölümü (`assets/`), 60-90 saniyelik demo video bağlantısı yer tutucusu ve 2-3 cümlelik Yapay Zeka Kullanım Beyanı yer alsın.
+3. Son olarak depo hijyenini kontrol et (`bin/`, `obj/`, `node_modules/`, `.env` gibi dosyalar `.gitignore` içinde mi?).

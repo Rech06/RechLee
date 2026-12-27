@@ -1,0 +1,48 @@
+# Version Control & Agent / Documentation
+.git/
+.gitignore
+.agent/
+AGENTS.md
+PROMPTS.md
+README.md
+LICENSE
+docs/
+assets/
+
+# .NET Build Artifacts & Tests
+**/bin/
+**/obj/
+TestResults/
+coverage/
+tests/
+
+# Frontend (Next.js)
+src/RechLee.Web/
+**/node_modules/
+**/.next/
+
+# Local Media & Runtime Data
+**/App_Data/
+uploads/
+storage/
+
+# Configuration & Secrets
+appsettings.example.json
+**/appsettings.*.json
+!src/RechLee.API/appsettings.json
+secrets.json
+.env
+.env.*
+**/.env
+**/.env.*
+
+# IDE & Editor Files
+.vs/
+.vscode/
+.idea/
+*.user
+*.suo
+
+# Docker Build Metadata
+Dockerfile
+.dockerignore
