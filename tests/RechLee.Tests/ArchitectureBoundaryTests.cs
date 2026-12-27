@@ -30,6 +30,7 @@ public sealed class ArchitectureBoundaryTests
         "Microsoft.EntityFrameworkCore",
         "Npgsql",
         "Microsoft.AspNetCore",
+        "Microsoft.AspNetCore.SignalR",
         "Microsoft.Extensions.Identity",
         "Microsoft.AspNetCore.Identity",
         InfrastructureAssemblyName,
@@ -161,6 +162,36 @@ public sealed class ArchitectureBoundaryTests
             .Select(p => p.ParameterType)
             .ToArray();
         Assert.Equal([messageServiceInterface], ctorParamTypes);
+    }
+
+    [Fact]
+    public void RealtimeAndSignalRFeatures_ShouldResideInExpectedCleanArchitectureLayers()
+    {
+        // Arrange
+        var applicationAssembly = Assembly.Load(ApplicationAssemblyName);
+        var apiAssembly = Assembly.Load(ApiAssemblyName);
+
+        // Act
+        var realtimeNotifierInterface = applicationAssembly.GetType("RechLee.Application.Abstractions.Realtime.IRealtimeNotifier");
+        var nullRealtimeNotifier = applicationAssembly.GetType("RechLee.Application.Abstractions.Realtime.NullRealtimeNotifier");
+        var chatHub = apiAssembly.GetType("RechLee.API.Hubs.ChatHub");
+        var signalRNotifier = apiAssembly.GetType("RechLee.API.Services.SignalRRealtimeNotifier");
+        var appReferences = GetReferencedAssemblyNames(applicationAssembly);
+        var appDeps = GetDeclaredDependencies(ApplicationAssemblyName);
+
+        // Assert
+        Assert.NotNull(realtimeNotifierInterface);
+        Assert.NotNull(nullRealtimeNotifier);
+        Assert.NotNull(chatHub);
+        Assert.NotNull(signalRNotifier);
+        Assert.True(realtimeNotifierInterface.IsInterface);
+        Assert.True(realtimeNotifierInterface.IsAssignableFrom(signalRNotifier));
+        Assert.True(realtimeNotifierInterface.IsAssignableFrom(nullRealtimeNotifier));
+
+        Assert.DoesNotContain(appReferences, name => name.Contains("SignalR", StringComparison.OrdinalIgnoreCase));
+        Assert.DoesNotContain(appReferences, name => name.Contains("AspNetCore", StringComparison.OrdinalIgnoreCase));
+        Assert.DoesNotContain(appDeps, name => name.Contains("SignalR", StringComparison.OrdinalIgnoreCase));
+        Assert.DoesNotContain(appDeps, name => name.Contains("AspNetCore", StringComparison.OrdinalIgnoreCase));
     }
 
     private static string[] GetReferencedAssemblyNames(Assembly assembly)

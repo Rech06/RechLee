@@ -1,6 +1,7 @@
 using FluentValidation;
 using RechLee.Application.Abstractions.Identity;
 using RechLee.Application.Abstractions.Persistence;
+using RechLee.Application.Abstractions.Realtime;
 using RechLee.Application.Common;
 using RechLee.Application.Common.Exceptions;
 using RechLee.Application.DTOs.Messages;
@@ -26,6 +27,7 @@ public sealed class MessageService : IMessageService
     private readonly IDatabaseTransactionManager _transactionManager;
     private readonly IUnitOfWork _unitOfWork;
     private readonly IValidator<SendMessageRequest> _sendValidator;
+    private readonly IRealtimeNotifier _realtimeNotifier;
 
     public MessageService(
         ICurrentUserService currentUserService,
@@ -35,7 +37,8 @@ public sealed class MessageService : IMessageService
         IMessageReadRepository messageReadRepository,
         IDatabaseTransactionManager transactionManager,
         IUnitOfWork unitOfWork,
-        IValidator<SendMessageRequest> sendValidator)
+        IValidator<SendMessageRequest> sendValidator,
+        IRealtimeNotifier realtimeNotifier)
     {
         _currentUserService = currentUserService;
         _userProfileRepository = userProfileRepository;
@@ -45,6 +48,7 @@ public sealed class MessageService : IMessageService
         _transactionManager = transactionManager;
         _unitOfWork = unitOfWork;
         _sendValidator = sendValidator;
+        _realtimeNotifier = realtimeNotifier;
     }
 
     public async Task<CursorPagedResponse<ConversationDto>> GetConversationsAsync(
@@ -168,7 +172,7 @@ public sealed class MessageService : IMessageService
             throw new NotFoundException("Alıcı kullanıcı bulunamadı.", "USER_NOT_FOUND");
         }
 
-        return await _transactionManager.ExecuteInTransactionAsync(async ct =>
+        var createdMessage = await _transactionManager.ExecuteInTransactionAsync(async ct =>
         {
             var (participantOneId, participantTwoId) = Conversation.NormalizeParticipants(
                 currentUserId,
@@ -208,6 +212,10 @@ public sealed class MessageService : IMessageService
                 message.ReadAt,
                 message.CreatedAt);
         }, cancellationToken);
+
+        await _realtimeNotifier.NotifyMessageReceivedAsync(createdMessage, cancellationToken);
+
+        return createdMessage;
     }
 
     public async Task<MarkConversationReadResponseDto> MarkConversationAsReadAsync(
@@ -238,6 +246,14 @@ public sealed class MessageService : IMessageService
             }
 
             await _unitOfWork.SaveChangesAsync(cancellationToken);
+
+            var otherParticipantId = conversation.GetOtherParticipantId(currentUserId);
+            await _realtimeNotifier.NotifyMessagesReadAsync(
+                conversationId,
+                currentUserId,
+                otherParticipantId,
+                readAt,
+                cancellationToken);
         }
 
         return new MarkConversationReadResponseDto(conversationId, unreadMessages.Count, readAt);

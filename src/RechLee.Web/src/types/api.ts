@@ -181,3 +181,58 @@ export interface MarkConversationReadResponseDto {
 export interface UnreadMessagesCountDto {
   unreadCount: number;
 }
+
+export type CallType = "audio" | "video";
+
+export interface MessagesReadNotificationDto {
+  conversationId: string;
+  readerUserId: string;
+  readAt: string;
+}
+
+export interface CallCallerDto {
+  id: string;
+  userName: string;
+  displayName: string;
+  avatarUrl: string | null;
+}
+
+export interface IncomingCallDto {
+  callId: string;
+  caller: CallCallerDto;
+  callType: CallType;
+  startedAt: string;
+}
+
+export interface StartCallResultDto {
+  callId: string;
+  recipientId: string;
+  callType: CallType;
+}
+
+export interface CallAcceptedDto {
+  callId: string;
+  acceptedByUserId: string;
+}
+
+export interface CallRejectedDto {
+  callId: string;
+  reason: string;
+}
+
+export interface CallEndedDto {
+  callId: string;
+  endedByUserId: string;
+}
+
+export interface WebRtcSdpDto {
+  callId: string;
+  fromUserId: string;
+  sdp: string;
+}
+
+export interface WebRtcIceCandidateDto {
+  callId: string;
+  fromUserId: string;
+  candidate: string;
+}

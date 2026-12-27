@@ -13,6 +13,7 @@ import {
 } from "react";
 import { AppShell } from "@/components/layout/AppShell";
 import { useAuth } from "@/components/providers/AuthProvider";
+import { useRealtime } from "@/components/providers/RealtimeProvider";
 import { useToast } from "@/components/providers/ToastProvider";
 import { Avatar } from "@/components/ui/Avatar";
 import {
@@ -24,17 +25,24 @@ import {
   usersApi,
 } from "@/lib/api/client";
 import { formatMessageTime, formatRelativeTime } from "@/lib/utils/format";
+import {
+  getDesktopNotificationPermission,
+  requestDesktopNotificationPermission,
+  type DesktopNotificationPermission,
+} from "@/lib/utils/notifications";
 import type {
   ConversationDto,
   MessageDto,
   MessageParticipantDto,
+  MessagesReadNotificationDto,
   UserSummaryDto,
 } from "@/types/api";
 
 export const dynamic = "force-dynamic";
 
 const MAX_MESSAGE_LENGTH = 2000;
-const DM_POLL_INTERVAL_MS = 4500;
+const DM_POLL_DISCONNECTED_MS = 4500;
+const DM_POLL_CONNECTED_BACKUP_MS = 20000;
 
 function mergeMessagesChronologically(
   existing: MessageDto[],
@@ -108,7 +116,18 @@ function MessagesContent() {
   const queryUserId = searchParams.get("userId")?.trim() ?? "";
 
   const { user, isLoading: isAuthLoading } = useAuth();
+  const {
+    connectionStatus,
+    incomingCall,
+    activeCall,
+    startCall,
+    subscribeMessageReceived,
+    subscribeMessagesRead,
+  } = useRealtime();
   const { showToast } = useToast();
+
+  const [notificationPermission, setNotificationPermission] =
+    useState<DesktopNotificationPermission>("unsupported");
 
   const [conversations, setConversations] = useState<ConversationDto[]>([]);
   const [conversationsNextCursor, setConversationsNextCursor] = useState<string | null>(
@@ -144,6 +163,30 @@ function MessagesContent() {
   const markingReadIdsRef = useRef<Set<string>>(new Set());
   const handledDeepLinkKeyRef = useRef<string | null>(null);
   const shouldScrollBottomRef = useRef(false);
+  const activeConversationIdRef = useRef<string | null>(activeConversationId);
+  const activePeerRef = useRef<MessageParticipantDto | null>(activePeer);
+  const messagesRef = useRef<MessageDto[]>(messages);
+  const conversationsRef = useRef<ConversationDto[]>(conversations);
+
+  useEffect(() => {
+    setNotificationPermission(getDesktopNotificationPermission());
+  }, []);
+
+  useEffect(() => {
+    activeConversationIdRef.current = activeConversationId;
+  }, [activeConversationId]);
+
+  useEffect(() => {
+    activePeerRef.current = activePeer;
+  }, [activePeer]);
+
+  useEffect(() => {
+    messagesRef.current = messages;
+  }, [messages]);
+
+  useEffect(() => {
+    conversationsRef.current = conversations;
+  }, [conversations]);
 
   const scrollToBottom = useCallback(() => {
     requestAnimationFrame(() => {
@@ -440,13 +483,186 @@ function MessagesContent() {
     user,
   ]);
 
-  // Görünürlük duyarlı 4.5 saniyelik polling
+  // SignalR gerçek zamanlı mesaj ve okundu bildirimleri
+  useEffect(() => {
+    if (isAuthLoading || !user) {
+      return;
+    }
+
+    const unsubscribeMsg = subscribeMessageReceived((incomingMsg: MessageDto) => {
+      const currentPeer = activePeerRef.current;
+      const currentConvId = activeConversationIdRef.current;
+      const otherPartyId =
+        incomingMsg.senderId === user.id
+          ? incomingMsg.recipientId
+          : incomingMsg.senderId;
+
+      const isForActiveThread = Boolean(
+        currentPeer &&
+          ((currentConvId && incomingMsg.conversationId === currentConvId) ||
+            otherPartyId === currentPeer.id),
+      );
+
+      const wasMessageAlreadyKnown = messagesRef.current.some(
+        (m) => m.id === incomingMsg.id,
+      );
+
+      if (isForActiveThread) {
+        if (!currentConvId) {
+          setActiveConversationId(incomingMsg.conversationId);
+        }
+
+        const viewport = messagesViewportRef.current;
+        const isNearBottom = viewport
+          ? viewport.scrollHeight - viewport.scrollTop - viewport.clientHeight < 120
+          : true;
+
+        if (
+          !wasMessageAlreadyKnown &&
+          (isNearBottom || incomingMsg.senderId === user.id)
+        ) {
+          shouldScrollBottomRef.current = true;
+        }
+
+        setMessages((prev) => mergeMessagesChronologically(prev, [incomingMsg]));
+
+        if (
+          incomingMsg.senderId !== user.id &&
+          document.visibilityState === "visible"
+        ) {
+          void markConversationRead(incomingMsg.conversationId);
+        }
+      }
+
+      const preview =
+        incomingMsg.content.length > 120
+          ? `${incomingMsg.content.slice(0, 117)}...`
+          : incomingMsg.content;
+
+      const hasExistingConv = conversationsRef.current.some(
+        (item) =>
+          item.id === incomingMsg.conversationId ||
+          item.otherUser.id === otherPartyId,
+      );
+
+      if (hasExistingConv) {
+        const shouldResetUnread =
+          isForActiveThread && document.visibilityState === "visible";
+        const isIncoming = incomingMsg.senderId !== user.id;
+
+        setConversations((prev) => {
+          const existing = prev.find(
+            (item) =>
+              item.id === incomingMsg.conversationId ||
+              item.otherUser.id === otherPartyId,
+          );
+          if (!existing) {
+            return prev;
+          }
+
+          const nextUnread = shouldResetUnread
+            ? 0
+            : isIncoming && !wasMessageAlreadyKnown
+              ? existing.unreadCount + 1
+              : existing.unreadCount;
+
+          const updated: ConversationDto = {
+            ...existing,
+            id: incomingMsg.conversationId,
+            lastMessageAt: incomingMsg.createdAt,
+            lastMessagePreview: preview,
+            unreadCount: nextUnread,
+          };
+
+          const others = prev.filter(
+            (item) =>
+              item.id !== incomingMsg.conversationId &&
+              item.otherUser.id !== otherPartyId,
+          );
+          return [updated, ...others];
+        });
+      } else if (isForActiveThread && currentPeer) {
+        setConversations((prev) => {
+          const next = upsertConversationFromMessage(prev, currentPeer, incomingMsg);
+          if (incomingMsg.senderId !== user.id && document.visibilityState !== "visible") {
+            return next.map((conv) =>
+              conv.id === incomingMsg.conversationId
+                ? { ...conv, unreadCount: conv.unreadCount + 1 }
+                : conv,
+            );
+          }
+          return next;
+        });
+      } else {
+        void messagesApi
+          .getConversations(null, 20)
+          .then((page) => {
+            setConversations((prev) => mergeTopConversations(prev, page.items));
+          })
+          .catch((err: unknown) => {
+            console.debug("Conversation sync after realtime message failed:", err);
+          });
+      }
+    });
+
+    const unsubscribeRead = subscribeMessagesRead(
+      (notification: MessagesReadNotificationDto) => {
+        if (notification.readerUserId !== user.id) {
+          setMessages((prev) =>
+            prev.map((msg) =>
+              msg.conversationId === notification.conversationId &&
+              msg.senderId === user.id &&
+              !msg.isRead
+                ? { ...msg, isRead: true, readAt: notification.readAt }
+                : msg,
+            ),
+          );
+          return;
+        }
+
+        setConversations((prev) =>
+          prev.map((conv) =>
+            conv.id === notification.conversationId
+              ? { ...conv, unreadCount: 0 }
+              : conv,
+          ),
+        );
+        setMessages((prev) =>
+          prev.map((msg) =>
+            msg.conversationId === notification.conversationId &&
+            msg.recipientId === user.id &&
+            !msg.isRead
+              ? { ...msg, isRead: true, readAt: notification.readAt }
+              : msg,
+          ),
+        );
+        dispatchMessagesUpdatedEvent();
+      },
+    );
+
+    return () => {
+      unsubscribeMsg();
+      unsubscribeRead();
+    };
+  }, [
+    isAuthLoading,
+    markConversationRead,
+    subscribeMessageReceived,
+    subscribeMessagesRead,
+    user,
+  ]);
+
+  // Görünürlük duyarlı uyarlanabilir polling (SignalR bağlı değilken 4.5 sn, bağlıyken 20 sn yedek)
   useEffect(() => {
     if (isAuthLoading || !user) {
       return;
     }
 
     let cancelled = false;
+    const pollIntervalMs =
+      connectionStatus === "connected"
+        ? DM_POLL_CONNECTED_BACKUP_MS
+        : DM_POLL_DISCONNECTED_MS;
 
     const pollUpdates = async () => {
       if (cancelled || document.visibilityState !== "visible") {
@@ -538,7 +754,7 @@ function MessagesContent() {
 
     const intervalId = setInterval(() => {
       void pollUpdates();
-    }, DM_POLL_INTERVAL_MS);
+    }, pollIntervalMs);
 
     const handleVisibilityChange = () => {
       if (!cancelled && document.visibilityState === "visible") {
@@ -555,6 +771,7 @@ function MessagesContent() {
   }, [
     activeConversationId,
     activePeer,
+    connectionStatus,
     isAuthLoading,
     isMessagesLoading,
     markConversationRead,
@@ -691,6 +908,16 @@ function MessagesContent() {
     setSendError(null);
   };
 
+  const handleEnableNotifications = async () => {
+    const permission = await requestDesktopNotificationPermission();
+    setNotificationPermission(permission);
+    if (permission === "granted") {
+      showToast("Masaüstü bildirimleri etkinleştirildi.", "success");
+    } else if (permission === "denied") {
+      showToast("Tarayıcı bildirim izni engellendi.", "warning");
+    }
+  };
+
   const nextLoginQuery =
     queryUsername.length > 0
       ? `/messages?username=${encodeURIComponent(queryUsername)}`
@@ -699,6 +926,7 @@ function MessagesContent() {
         : "/messages";
 
   const isChatOpen = activePeer !== null;
+  const isCallBusy = Boolean(activeCall || incomingCall);
 
   return (
     <div className="container-fluid py-0 py-md-3 px-0 px-md-3">
@@ -754,14 +982,27 @@ function MessagesContent() {
                   <header className="p-3 border-bottom border-secondary-subtle">
                     <div className="d-flex align-items-center justify-content-between gap-2 mb-2">
                       <h1 className="h5 fw-bold mb-0">Mesajlar</h1>
-                      <button
-                        type="button"
-                        className="rl-icon-btn text-secondary"
-                        onClick={() => void loadConversations()}
-                        aria-label="Sohbet listesini yenile"
-                      >
-                        <i className="bi bi-arrow-clockwise" aria-hidden="true" />
-                      </button>
+                      <div className="d-flex align-items-center gap-1 flex-shrink-0">
+                        {notificationPermission === "default" ? (
+                          <button
+                            type="button"
+                            className="btn btn-outline-info btn-sm rl-btn-touch d-inline-flex align-items-center gap-1 px-2"
+                            onClick={() => void handleEnableNotifications()}
+                            aria-label="Bildirimleri Aç"
+                          >
+                            <i className="bi bi-bell-fill" aria-hidden="true" />
+                            <span className="small fw-semibold">Bildirimleri Aç</span>
+                          </button>
+                        ) : null}
+                        <button
+                          type="button"
+                          className="rl-icon-btn text-secondary"
+                          onClick={() => void loadConversations()}
+                          aria-label="Sohbet listesini yenile"
+                        >
+                          <i className="bi bi-arrow-clockwise" aria-hidden="true" />
+                        </button>
+                      </div>
                     </div>
 
                     <div className="input-group">
@@ -972,8 +1213,8 @@ function MessagesContent() {
                   ) : (
                     <>
                       {/* Sohbet Başlığı */}
-                      <header className="px-3 py-2 border-bottom border-secondary-subtle d-flex align-items-center justify-content-between gap-2">
-                        <div className="d-flex align-items-center gap-2 min-w-0">
+                      <header className="px-2 px-sm-3 py-2 border-bottom border-secondary-subtle d-flex align-items-center justify-content-between gap-2">
+                        <div className="d-flex align-items-center gap-1 gap-sm-2 min-w-0 flex-grow-1">
                           <button
                             type="button"
                             className="rl-icon-btn d-md-none flex-shrink-0"
@@ -1004,12 +1245,36 @@ function MessagesContent() {
                           </Link>
                         </div>
 
-                        <Link
-                          href={`/profile/${encodeURIComponent(activePeer.userName)}`}
-                          className="btn btn-outline-secondary btn-sm rl-btn-touch flex-shrink-0 d-inline-flex align-items-center"
-                        >
-                          Profil
-                        </Link>
+                        <div className="d-flex align-items-center gap-1 flex-shrink-0">
+                          <button
+                            type="button"
+                            className="rl-icon-btn text-light"
+                            onClick={() => void startCall(activePeer, "audio")}
+                            disabled={isCallBusy}
+                            aria-label={`@${activePeer.userName} kullanıcısını sesli ara`}
+                            title="Sesli Ara"
+                          >
+                            <i className="bi bi-telephone-fill fs-6" aria-hidden="true" />
+                          </button>
+
+                          <button
+                            type="button"
+                            className="rl-icon-btn text-light"
+                            onClick={() => void startCall(activePeer, "video")}
+                            disabled={isCallBusy}
+                            aria-label={`@${activePeer.userName} kullanıcısını görüntülü ara`}
+                            title="Görüntülü Ara"
+                          >
+                            <i className="bi bi-camera-video-fill fs-6" aria-hidden="true" />
+                          </button>
+
+                          <Link
+                            href={`/profile/${encodeURIComponent(activePeer.userName)}`}
+                            className="btn btn-outline-secondary btn-sm rl-btn-touch flex-shrink-0 d-inline-flex align-items-center px-2 px-sm-3"
+                          >
+                            Profil
+                          </Link>
+                        </div>
                       </header>
 
                       {/* Mesaj Geçmişi Alanı */}

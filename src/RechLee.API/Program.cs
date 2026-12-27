@@ -1,4 +1,6 @@
+using Microsoft.AspNetCore.HttpOverrides;
 using RechLee.API.Extensions;
+using RechLee.API.Hubs;
 using RechLee.API.Options;
 using RechLee.Application;
 using RechLee.Infrastructure;
@@ -16,6 +18,15 @@ public partial class Program
         builder.Services.AddApiServices(builder.Configuration);
 
         var app = builder.Build();
+
+        var forwardedHeadersOptions = new ForwardedHeadersOptions
+        {
+            ForwardedHeaders = ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto
+        };
+        forwardedHeadersOptions.KnownIPNetworks.Clear();
+        forwardedHeadersOptions.KnownProxies.Clear();
+
+        app.UseForwardedHeaders(forwardedHeadersOptions);
 
         app.UseExceptionHandler();
 
@@ -36,6 +47,7 @@ public partial class Program
         app.UseRateLimiter();
 
         app.MapControllers();
+        app.MapHub<ChatHub>("/hubs/chat");
 
         app.Run();
     }

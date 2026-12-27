@@ -4,6 +4,7 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useCallback, useEffect, useState, type ReactNode } from "react";
 import { useAuth } from "@/components/providers/AuthProvider";
+import { useRealtime } from "@/components/providers/RealtimeProvider";
 import { useToast } from "@/components/providers/ToastProvider";
 import { Avatar } from "@/components/ui/Avatar";
 import { MESSAGES_UPDATED_EVENT, messagesApi } from "@/lib/api/client";
@@ -19,6 +20,7 @@ export function AppShell({ children, fullHeightViewport = false }: AppShellProps
   const pathname = usePathname();
   const router = useRouter();
   const { user, isLoading, logout } = useAuth();
+  const { incomingCall } = useRealtime();
   const { showToast } = useToast();
   const [isLoggingOut, setIsLoggingOut] = useState(false);
   const [unreadMessagesCount, setUnreadMessagesCount] = useState(0);
@@ -78,8 +80,19 @@ export function AppShell({ children, fullHeightViewport = false }: AppShellProps
     };
   }, [isLoading, refreshUnreadCount, user]);
 
+  const totalBadgeCount = unreadMessagesCount + (incomingCall ? 1 : 0);
   const formattedUnreadBadge =
-    unreadMessagesCount > 99 ? "99+" : String(unreadMessagesCount);
+    totalBadgeCount > 99 ? "99+" : String(totalBadgeCount);
+  const messagesAriaLabel = (() => {
+    const details: string[] = [];
+    if (unreadMessagesCount > 0) {
+      details.push(`${unreadMessagesCount} okunmamış`);
+    }
+    if (incomingCall) {
+      details.push("gelen arama");
+    }
+    return details.length > 0 ? `Mesajlar (${details.join(", ")})` : "Mesajlar";
+  })();
 
   const handleLogout = async () => {
     setIsLoggingOut(true);
@@ -144,18 +157,14 @@ export function AppShell({ children, fullHeightViewport = false }: AppShellProps
             <Link
               href="/messages"
               className={`rl-nav-link ${isMessagesActive ? "rl-nav-link-active" : ""}`}
-              aria-label={
-                unreadMessagesCount > 0
-                  ? `Mesajlar (${unreadMessagesCount} okunmamış)`
-                  : "Mesajlar"
-              }
+              aria-label={messagesAriaLabel}
             >
               <i
                 className={`bi ${isMessagesActive ? "bi-chat-text-fill" : "bi-chat-text"} fs-5`}
                 aria-hidden="true"
               />
               <span className="flex-grow-1">Mesajlar</span>
-              {unreadMessagesCount > 0 ? (
+              {totalBadgeCount > 0 ? (
                 <span className="badge rounded-pill rl-unread-badge">
                   {formattedUnreadBadge}
                 </span>
@@ -270,18 +279,14 @@ export function AppShell({ children, fullHeightViewport = false }: AppShellProps
         <Link
           href="/messages"
           className={`rl-bottom-nav-item ${isMessagesActive ? "rl-bottom-nav-item-active" : ""}`}
-          aria-label={
-            unreadMessagesCount > 0
-              ? `Mesajlar (${unreadMessagesCount} okunmamış)`
-              : "Mesajlar"
-          }
+          aria-label={messagesAriaLabel}
         >
           <span className="position-relative d-inline-flex">
             <i
               className={`bi ${isMessagesActive ? "bi-chat-text-fill" : "bi-chat-text"} fs-5`}
               aria-hidden="true"
             />
-            {unreadMessagesCount > 0 ? (
+            {totalBadgeCount > 0 ? (
               <span className="rl-bottom-unread-badge">{formattedUnreadBadge}</span>
             ) : null}
           </span>

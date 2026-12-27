@@ -6,6 +6,7 @@ import type { Metadata, Viewport } from "next";
 import { Geist } from "next/font/google";
 import type { ReactNode } from "react";
 import { AuthProvider } from "@/components/providers/AuthProvider";
+import { RealtimeProvider } from "@/components/providers/RealtimeProvider";
 import { ToastProvider } from "@/components/providers/ToastProvider";
 
 const geistSans = Geist({
@@ -32,7 +33,9 @@ export default function RootLayout({ children }: { children: ReactNode }) {
     <html lang="tr" data-bs-theme="dark" className={geistSans.variable}>
       <body>
         <ToastProvider>
-          <AuthProvider>{children}</AuthProvider>
+          <AuthProvider>
+            <RealtimeProvider>{children}</RealtimeProvider>
+          </AuthProvider>
         </ToastProvider>
       </body>
     </html>

@@ -989,3 +989,300 @@ a {
   resize: none;
   max-height: 120px;
 }
+
+/* =========================================================
+   Realtime Call Overlay Modal (Audio & Video WebRTC)
+   ========================================================= */
+
+.rl-call-backdrop {
+  position: fixed;
+  inset: 0;
+  background-color: rgba(5, 5, 10, 0.84);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  z-index: 1070;
+}
+
+.rl-call-dialog-wrap {
+  position: fixed;
+  inset: 0;
+  z-index: 1072;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0.75rem;
+  overflow-y: auto;
+}
+
+@media (min-width: 768px) {
+  .rl-call-dialog-wrap {
+    padding: 1.5rem;
+  }
+}
+
+.rl-call-card {
+  width: 100%;
+  max-width: 420px;
+  max-height: calc(100dvh - 1.5rem);
+  background: linear-gradient(180deg, #171722 0%, #101017 100%);
+  border: 1px solid var(--rl-border-strong);
+  border-radius: 24px;
+  overflow-x: hidden;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  box-shadow: 0 28px 80px rgba(0, 0, 0, 0.82);
+}
+
+.rl-call-card-video {
+  max-width: 460px;
+}
+
+@media (min-width: 768px) {
+  .rl-call-card-video {
+    max-width: 780px;
+  }
+}
+
+.rl-call-pulse-wrap {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+@keyframes rl-call-pulse {
+  0% {
+    transform: scale(0.95);
+    opacity: 0.75;
+  }
+  70% {
+    transform: scale(1.28);
+    opacity: 0;
+  }
+  100% {
+    transform: scale(1.28);
+    opacity: 0;
+  }
+}
+
+.rl-call-pulse-ring {
+  position: absolute;
+  inset: -10px;
+  border-radius: 9999px;
+  border: 2px solid var(--rl-cyan);
+  animation: rl-call-pulse 1.8s ease-out infinite;
+  pointer-events: none;
+}
+
+.rl-call-pulse-ring-secondary {
+  animation-delay: 0.75s;
+  border-color: var(--rl-accent);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .rl-call-pulse-ring {
+    animation: none;
+    opacity: 0.45;
+  }
+}
+
+.rl-call-type-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  padding: 0.35rem 0.85rem;
+  border-radius: 9999px;
+  background-color: rgba(37, 244, 238, 0.12);
+  border: 1px solid rgba(37, 244, 238, 0.36);
+  color: #aef9f6;
+  font-size: 0.82rem;
+  font-weight: 600;
+}
+
+.rl-call-video-stage {
+  position: relative;
+  width: 100%;
+  height: min(64dvh, 520px);
+  min-height: 300px;
+  background-color: #050508;
+  overflow: hidden;
+}
+
+@media (min-width: 768px) {
+  .rl-call-video-stage {
+    height: min(70dvh, 560px);
+  }
+}
+
+@media (max-height: 480px) {
+  .rl-call-video-stage {
+    min-height: 180px;
+  }
+}
+
+.rl-call-remote-video {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+  background-color: #050508;
+}
+
+.rl-call-stage-topbar {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  z-index: 4;
+  padding: 0.85rem 1rem 1.75rem;
+  background: linear-gradient(180deg, rgba(5, 5, 8, 0.84) 0%, transparent 100%);
+  pointer-events: none;
+}
+
+.rl-call-stage-placeholder {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 1.5rem;
+  text-align: center;
+  background: radial-gradient(
+    circle at center,
+    rgba(37, 244, 238, 0.08) 0%,
+    rgba(5, 5, 8, 0.94) 70%
+  );
+}
+
+.rl-call-local-pip {
+  position: absolute;
+  right: 0.75rem;
+  bottom: 0.75rem;
+  z-index: 5;
+  width: 92px;
+  aspect-ratio: 3 / 4;
+  border-radius: 14px;
+  overflow: hidden;
+  border: 1.5px solid rgba(255, 255, 255, 0.25);
+  background-color: #14141c;
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.65);
+}
+
+@media (min-width: 768px) {
+  .rl-call-local-pip {
+    width: 136px;
+    right: 1rem;
+    bottom: 1rem;
+  }
+}
+
+.rl-call-local-video {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.rl-call-pip-off {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  background-color: rgba(16, 16, 24, 0.94);
+  color: var(--rl-text-muted);
+}
+
+.rl-call-controls {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  padding: 1rem;
+  background-color: rgba(12, 12, 18, 0.96);
+  border-top: 1px solid var(--rl-border);
+}
+
+.rl-call-ctrl-btn {
+  min-width: 52px;
+  min-height: 52px;
+  padding: 0 1rem;
+  border-radius: 9999px;
+  border: 1px solid var(--rl-border-strong);
+  background-color: var(--rl-surface-elevated);
+  color: var(--rl-text);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.45rem;
+  font-weight: 600;
+  font-size: 0.88rem;
+  transition: background-color 0.15s ease, transform 0.12s ease;
+}
+
+.rl-call-ctrl-btn:hover {
+  background-color: var(--rl-surface-hover);
+}
+
+.rl-call-ctrl-btn:active {
+  transform: scale(0.96);
+}
+
+.rl-call-ctrl-btn:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.rl-call-ctrl-btn-muted {
+  background-color: rgba(254, 44, 85, 0.2);
+  border-color: rgba(254, 44, 85, 0.55);
+  color: #ffb3c1;
+}
+
+.rl-call-ctrl-btn-end {
+  background-color: #dc3545;
+  border-color: #dc3545;
+  color: #ffffff;
+}
+
+.rl-call-ctrl-btn-end:hover {
+  background-color: #bb2d3b;
+  border-color: #b02a37;
+}
+
+.rl-call-ctrl-btn-accept {
+  background-color: #198754;
+  border-color: #198754;
+  color: #ffffff;
+}
+
+.rl-call-ctrl-btn-accept:hover {
+  background-color: #157347;
+  border-color: #146c43;
+}
+
+.rl-call-timer-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0.22rem 0.68rem;
+  border-radius: 9999px;
+  background-color: rgba(25, 135, 84, 0.24);
+  border: 1px solid rgba(40, 199, 111, 0.45);
+  color: #b7f5d2;
+  font-variant-numeric: tabular-nums;
+  font-size: 0.8rem;
+  font-weight: 600;
+}
+
+.rl-call-status-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 9999px;
+  background-color: #28c76f;
+}

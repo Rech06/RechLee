@@ -5,11 +5,15 @@ using System.Threading.RateLimiting;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.RateLimiting;
+using Microsoft.AspNetCore.SignalR;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Options;
 using Microsoft.IdentityModel.Tokens;
 using Microsoft.OpenApi;
 using RechLee.API.Middleware;
 using RechLee.API.Options;
+using RechLee.API.Services;
+using RechLee.Application.Abstractions.Realtime;
 using RechLee.Infrastructure.Options;
 
 namespace RechLee.API.Extensions;
@@ -77,6 +81,15 @@ internal static class ApiServiceCollectionExtensions
 
         services.AddJwtAuthentication();
         services.AddAuthorization();
+        services.AddSignalR(options =>
+        {
+            options.KeepAliveInterval = TimeSpan.FromSeconds(15);
+            options.ClientTimeoutInterval = TimeSpan.FromSeconds(30);
+            options.MaximumReceiveMessageSize = 96 * 1024;
+        });
+        services.AddSingleton<IUserIdProvider, SubUserIdProvider>();
+        services.AddSingleton<ICallSessionManager, CallSessionManager>();
+        services.Replace(ServiceDescriptor.Scoped<IRealtimeNotifier, SignalRRealtimeNotifier>());
         services.AddConfiguredCors(configuration);
         services.AddConfiguredRateLimiting(configuration);
         services.AddSwaggerDocumentation();
@@ -131,6 +144,17 @@ internal static class ApiServiceCollectionExtensions
 
                 options.Events = new JwtBearerEvents
                 {
+                    OnMessageReceived = context =>
+                    {
+                        var accessToken = context.Request.Query["access_token"];
+                        if (!string.IsNullOrWhiteSpace(accessToken) &&
+                            context.HttpContext.Request.Path.StartsWithSegments("/hubs", StringComparison.OrdinalIgnoreCase))
+                        {
+                            context.Token = accessToken;
+                        }
+
+                        return Task.CompletedTask;
+                    },
                     OnChallenge = async context =>
                     {
                         context.HandleResponse();
@@ -175,9 +199,19 @@ internal static class ApiServiceCollectionExtensions
         IConfiguration configuration)
     {
         var corsOptions = configuration.GetSection(CorsOptions.SectionName).Get<CorsOptions>() ?? new CorsOptions();
-        var allowedOrigins = corsOptions.AllowedOrigins
+        var rawOrigins = corsOptions.AllowedOrigins
             .Where(origin => !string.IsNullOrWhiteSpace(origin))
-            .Select(origin => origin.Trim().TrimEnd('/'))
+            .Select(origin => origin.Trim())
+            .ToArray();
+
+        if (rawOrigins.Any(origin => string.Equals(origin, "*", StringComparison.Ordinal)))
+        {
+            throw new InvalidOperationException(
+                "CORS yapılandırmasında AllowCredentials() ile birlikte wildcard ('*') kökenine izin verilmez.");
+        }
+
+        var allowedOrigins = rawOrigins
+            .Select(origin => origin.TrimEnd('/'))
             .Distinct(StringComparer.OrdinalIgnoreCase)
             .ToArray();
 

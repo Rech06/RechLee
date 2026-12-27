@@ -107,3 +107,27 @@ Bu dosya, ödev geliştirme sürecinde Antigravity IDE'de kullanılan kritik pro
    - Backend için `dotnet build` ve frontend için `npm run build` ile hatasız derlendiğini doğrula.
    - Yeni migration dosyasını oluşturduktan sonra bana Neon veritabanına uygulamak için çalıştırmam gereken `dotnet ef database update` komutunu bildir.
    - `kod-duzenleyici` ajanından onay al.
+
+---
+
+## Prompt 9 — Anlık Bildirim Sistemi ve Sesli/Görüntülü Arama (WebRTC + SignalR)
+**Kullanılan slash command:** `/agent`
+
+
+/agent yonetici Mevcut RechLee projesine (.NET 10 Web API, EF Core PostgreSQL, Next.js frontend) mesajlar kısmında sesli/görüntülü arama ve anlık bildirim özelliklerini ekle:
+
+1. Bildirim Sistemi (Yeni Mesaj & Gelen Arama):
+   - Frontend: Kullanıcı yeni bir mesaj veya gelen arama aldığında ekranın köşesinde şık bir bildirim (toast) göster ve kısa bir bildirim/zil sesi çal.
+   - İzin verilmişse tarayıcı `Notification` API ile sekme arka plandayken de masaüstü bildirimi gönder.
+   - Sol menüdeki "Mesajlar" sekmesinin yanında okunmamış mesaj/çağrı sayısını gösteren kırmızı rozet (badge) ekle.
+   - Gelen arama için ekranda "Cevapla" / "Reddet" butonları olan bir modal aç.
+
+2. Mesajlar Kısmında Sesli/Görüntülü Arama (WebRTC + SignalR):
+   - Backend: `RechLee.API` içine SignalR `CallHub` (veya mesajlaşma + arama için ortak `ChatHub`) ekle; JWT doğrulamasıyla çalışsın. Kullanıcıların birbirine `StartCall`, `AcceptCall`, `RejectCall`, `EndCall`, `SendOffer`, `SendAnswer`, `SendIceCandidate` sinyallerini iletsin.
+   - Frontend: Mesajlaşma ekranının üst çubuğuna "Sesli Ara" ve "Görüntülü Ara" butonları ekle. WebRTC (`RTCPeerConnection` + ücretsiz Google STUN sunucusu `stun:stun.l.google.com:19302`) kullanarak iki tarayıcı/cihaz arasında sesli ve görüntülü görüşmeyi kur. Mikrofon kapatma (mute), kamera kapatma ve aramayı sonlandırma kontrolleri koy.
+
+3. Doğrulama:
+   - Backend (`dotnet build`) ve frontend (`npm run build`) derlemelerini hatasız tamamla.
+   - Render ve Vercel'de SignalR/WebSocket bağlantısının sorunsuz çalışması için gerekli CORS/SignalR ayarlarını kontrol et.
+   - `kod-duzenleyici` ajanından onay al.
+   - Bu yeni prompt'u da `PROMPTS.md` dosyasına ekle.

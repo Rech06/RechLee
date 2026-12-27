@@ -4,6 +4,7 @@ using Microsoft.Extensions.Logging.Abstractions;
 using RechLee.Application.Abstractions.Identity;
 using RechLee.Application.Abstractions.Media;
 using RechLee.Application.Abstractions.Persistence;
+using RechLee.Application.Abstractions.Realtime;
 using RechLee.Application.Common;
 using RechLee.Application.Common.Exceptions;
 using RechLee.Application.DTOs.Auth;
@@ -250,6 +251,7 @@ public sealed class ApplicationServiceTests
         var messageRepo = new InMemoryGenericRepo<Message>();
         var messageReadRepo = new InMemoryMessageReadRepo(conversationRepo, messageRepo);
         var unitOfWork = new FakeUnitOfWork();
+        var realtimeNotifier = new RecordingRealtimeNotifier();
 
         var aliceService = new MessageService(
             new StubCurrentUser(aliceId),
@@ -259,17 +261,21 @@ public sealed class ApplicationServiceTests
             messageReadRepo,
             new PassthroughTransactionManager(),
             unitOfWork,
-            new SendMessageRequestValidator());
+            new SendMessageRequestValidator(),
+            realtimeNotifier);
 
         // Self-DM -> BusinessRuleException (422)
         var selfEx = await Assert.ThrowsAsync<BusinessRuleException>(() =>
             aliceService.SendMessageAsync(new SendMessageRequest(aliceId, "Kendime")));
         Assert.Equal("SELF_MESSAGE_NOT_ALLOWED", selfEx.ErrorCode);
+        Assert.Empty(realtimeNotifier.SentMessages);
 
         // Alice -> Bob message
         var sent = await aliceService.SendMessageAsync(new SendMessageRequest(bobId, "  Merhaba Bob!  "));
         Assert.Equal("Merhaba Bob!", sent.Content);
         Assert.False(sent.IsRead);
+        Assert.Single(realtimeNotifier.SentMessages);
+        Assert.Equal(sent.Id, realtimeNotifier.SentMessages[0].Id);
 
         // 3rd-party Charlie cannot read or mark read -> ForbiddenException (403)
         var charlieService = new MessageService(
@@ -280,7 +286,8 @@ public sealed class ApplicationServiceTests
             messageReadRepo,
             new PassthroughTransactionManager(),
             unitOfWork,
-            new SendMessageRequestValidator());
+            new SendMessageRequestValidator(),
+            realtimeNotifier);
 
         await Assert.ThrowsAsync<ForbiddenException>(() =>
             charlieService.GetConversationMessagesAsync(sent.ConversationId));
@@ -296,12 +303,17 @@ public sealed class ApplicationServiceTests
             messageReadRepo,
             new PassthroughTransactionManager(),
             unitOfWork,
-            new SendMessageRequestValidator());
+            new SendMessageRequestValidator(),
+            realtimeNotifier);
 
         var firstRead = await bobService.MarkConversationAsReadAsync(sent.ConversationId);
         var secondRead = await bobService.MarkConversationAsReadAsync(sent.ConversationId);
         Assert.Equal(1, firstRead.MarkedCount);
         Assert.Equal(0, secondRead.MarkedCount);
+        var readEvent = Assert.Single(realtimeNotifier.ReadNotifications);
+        Assert.Equal(sent.ConversationId, readEvent.ConversationId);
+        Assert.Equal(bobId, readEvent.ReaderUserId);
+        Assert.Equal(aliceId, readEvent.OtherParticipantUserId);
     }
 
     private static AuthService CreateAuthService(
@@ -604,5 +616,28 @@ public sealed class ApplicationServiceTests
 
         public Task<int> GetUnreadCountAsync(Guid currentUserId, CancellationToken cancellationToken = default)
             => Task.FromResult(messageRepo.Items.Count(m => m.RecipientId == currentUserId && !m.IsRead && !m.IsDeleted));
+    }
+
+    private sealed class RecordingRealtimeNotifier : IRealtimeNotifier
+    {
+        public List<MessageDto> SentMessages { get; } = [];
+        public List<(Guid ConversationId, Guid ReaderUserId, Guid OtherParticipantUserId, DateTimeOffset ReadAt)> ReadNotifications { get; } = [];
+
+        public Task NotifyMessageReceivedAsync(MessageDto message, CancellationToken cancellationToken = default)
+        {
+            SentMessages.Add(message);
+            return Task.CompletedTask;
+        }
+
+        public Task NotifyMessagesReadAsync(
+            Guid conversationId,
+            Guid readerUserId,
+            Guid otherParticipantUserId,
+            DateTimeOffset readAt,
+            CancellationToken cancellationToken = default)
+        {
+            ReadNotifications.Add((conversationId, readerUserId, otherParticipantUserId, readAt));
+            return Task.CompletedTask;
+        }
     }
 }
