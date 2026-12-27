@@ -83,3 +83,27 @@ Bu dosya, ödev geliştirme sürecinde Antigravity IDE'de kullanılan kritik pro
 1. `docs/` klasörüne Mermaid formatında bir ER diyagramı (`docs/er-diagram.md`) ve temel API uç noktalarını içeren bir Postman koleksiyonu (`docs/api-collection.json`) ekle.
 2. Kök dizinde kapsamlı bir `README.md` oluştur. En üst bölümde tıklanabilir Canlı Demo ve Canlı API / Swagger linkleri için açık yer tutucular bulunsun. İçerikte: proje özeti, temel özellikler, mimari açıklama (ER diyagramı bağlantılı), kullanılan teknolojiler ve AI araçları, yerel kurulum adımları, masaüstü ve mobil ekran görüntüleri bölümü (`assets/`), 60-90 saniyelik demo video bağlantısı yer tutucusu ve 2-3 cümlelik Yapay Zeka Kullanım Beyanı yer alsın.
 3. Son olarak depo hijyenini kontrol et (`bin/`, `obj/`, `node_modules/`, `.env` gibi dosyalar `.gitignore` içinde mi?).
+
+
+---
+
+## Prompt 8 — Anlık Fotoğraf Çekme, Müzik Ekleme ve Doğrudan Mesajlaşma (DM)
+**Kullanılan slash command:** `/agent`
+
+
+/agent yonetici Mevcut RechLee projesine (.NET 10 Web API, EF Core PostgreSQL, Next.js frontend) iki yeni özellik ekle:
+
+1. Anlık Fotoğraf Çekme ve Müzik Ekleyerek Paylaşma:
+   - Frontend (Oluştur sayfası): `navigator.mediaDevices.getUserMedia` kullanarak doğrudan tarayıcıdan/mobilden anlık fotoğraf çekme (kamera önizleme, çek, yeniden çek) seçeneği ekle.
+   - Müzik ekleme: Gönderiye isteğe bağlı bir ses dosyası (mp3/wav/m4a) yükleme veya hazır/harici bir müzik önizleme URL'si ekleme alanı koy; akışta (Reels/fotoğraf kartında) fotoğraf görüntülenirken müziği oynat/durdur (mute/unmute) kontrolü göster.
+   - Backend: `Post` entity'sine `AudioUrl` (nullable) gibi gerekli alanları ekle, medya yükleme servisinde ses dosyası boyut/tip doğrulamasını yap.
+
+2. Kullanıcılar Arası Mesajlaşma (DM):
+   - Domain/Infrastructure: `Conversation` ve `Message` entity'lerini oluştur (gönderici, alıcı, mesaj içeriği, okundu bilgisi, oluşturulma tarihi). Gerekli EF Core yapılandırmalarını ve yeni bir migration ekle.
+   - Backend API: Sohbet listesini getirme, belirli bir kullanıcıyla mesaj geçmişini getirme (sayfalama/cursor), yeni mesaj gönderme ve okundu olarak işaretleme endpoint'lerini (`MessagesController`) ekle. Tüm endpoint'lerde JWT doğrulaması ve yalnızca sohbet katılımcılarının erişebilmesi kontrolü olsun.
+   - Frontend: Sol menüye "Mesajlar" sekmesi ekle; sohbet listesi ve mesajlaşma ekranı oluştur (mobilde 375px taşma olmasın). Gerçek zamanlıya yakın deneyim için basit periyodik yenileme (polling) veya varsa SignalR kullan. Profil sayfasına da "Mesaj Gönder" butonu ekle.
+
+3. Doğrulama:
+   - Backend için `dotnet build` ve frontend için `npm run build` ile hatasız derlendiğini doğrula.
+   - Yeni migration dosyasını oluşturduktan sonra bana Neon veritabanına uygulamak için çalıştırmam gereken `dotnet ef database update` komutunu bildir.
+   - `kod-duzenleyici` ajanından onay al.

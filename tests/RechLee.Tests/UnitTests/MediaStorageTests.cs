@@ -117,6 +117,114 @@ public sealed class MediaStorageTests : IDisposable
         Assert.Null(descriptor);
     }
 
+    [Theory]
+    [MemberData(nameof(ValidAudioPayloads))]
+    public async Task SaveAudioAsync_WhenValidMagicBytes_ShouldStoreInAudiosBucketAndReturnDescriptor(
+        string fileName,
+        string declaredContentType,
+        string expectedServedContentType,
+        byte[] payload)
+    {
+        // Arrange
+        using var stream = new MemoryStream(payload);
+        var input = new MediaUploadInput(stream, fileName, declaredContentType, payload.Length);
+
+        // Act
+        var urlPath = await _storage.SaveAudioAsync(input);
+
+        // Assert
+        Assert.StartsWith($"/api/v1/media/{MediaConstants.AudiosBucket}/", urlPath, StringComparison.Ordinal);
+        var storedFileName = urlPath.Split('/').Last();
+        var descriptor = _storage.GetMediaFile(MediaConstants.AudiosBucket, storedFileName);
+        Assert.NotNull(descriptor);
+        Assert.Equal(expectedServedContentType, descriptor.ContentType);
+        Assert.True(File.Exists(descriptor.PhysicalPath));
+
+        _storage.TryDeleteMedia(urlPath);
+        Assert.Null(_storage.GetMediaFile(MediaConstants.AudiosBucket, storedFileName));
+    }
+
+    [Fact]
+    public async Task SaveAudioAsync_WhenSvgOrSpoofedOrInvalidMagicBytes_ShouldThrowValidationException()
+    {
+        using var svgStream = new MemoryStream(Encoding.UTF8.GetBytes("<svg xmlns=\"http://www.w3.org/2000/svg\"></svg>"));
+        await Assert.ThrowsAsync<ValidationException>(() => _storage.SaveAudioAsync(
+            new MediaUploadInput(svgStream, "attack.svg", "image/svg+xml", svgStream.Length)));
+
+        using var spoofedMp3 = new MemoryStream(Encoding.UTF8.GetBytes("<svg onload=alert(1)>"));
+        await Assert.ThrowsAsync<ValidationException>(() => _storage.SaveAudioAsync(
+            new MediaUploadInput(spoofedMp3, "fake.mp3", "audio/mpeg", spoofedMp3.Length)));
+
+        using var wrongWav = new MemoryStream(Encoding.UTF8.GetBytes("RIFF1234NOTWAVE"));
+        await Assert.ThrowsAsync<ValidationException>(() => _storage.SaveAudioAsync(
+            new MediaUploadInput(wrongWav, "fake.wav", "audio/wav", wrongWav.Length)));
+
+        using var wrongM4a = new MemoryStream([0x00, 0x00, 0x00, 0x18, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00]);
+        await Assert.ThrowsAsync<ValidationException>(() => _storage.SaveAudioAsync(
+            new MediaUploadInput(wrongM4a, "fake.m4a", "audio/mp4", wrongM4a.Length)));
+    }
+
+    [Fact]
+    public async Task SaveAudioAsync_WhenExceedingMaxAudioSize_ShouldThrowPayloadTooLargeException()
+    {
+        var oversizedBytes = new byte[MediaConstants.MaxAudioSizeBytes + 32];
+        oversizedBytes[0] = (byte)'I';
+        oversizedBytes[1] = (byte)'D';
+        oversizedBytes[2] = (byte)'3';
+
+        using var stream = new MemoryStream(oversizedBytes);
+        var input = new MediaUploadInput(stream, "huge.mp3", "audio/mpeg", oversizedBytes.Length);
+
+        await Assert.ThrowsAsync<PayloadTooLargeException>(() => _storage.SaveAudioAsync(input));
+    }
+
+    public static IEnumerable<object[]> ValidAudioPayloads()
+    {
+        yield return
+        [
+            "track-id3.mp3",
+            "audio/mpeg",
+            "audio/mpeg",
+            new byte[] { (byte)'I', (byte)'D', (byte)'3', 0x03, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00 }
+        ];
+
+        yield return
+        [
+            "track-sync.mp3",
+            "audio/mp3",
+            "audio/mpeg",
+            new byte[] { 0xFF, 0xFB, 0x90, 0x64, 0x00, 0x00 }
+        ];
+
+        yield return
+        [
+            "track.wav",
+            "audio/x-wav",
+            "audio/wav",
+            new byte[]
+            {
+                (byte)'R', (byte)'I', (byte)'F', (byte)'F',
+                0x24, 0x00, 0x00, 0x00,
+                (byte)'W', (byte)'A', (byte)'V', (byte)'E',
+                (byte)'f', (byte)'m', (byte)'t', (byte)' '
+            }
+        ];
+
+        yield return
+        [
+            "track.m4a",
+            "audio/m4a",
+            "audio/mp4",
+            new byte[]
+            {
+                0x00, 0x00, 0x00, 0x18,
+                (byte)'f', (byte)'t', (byte)'y', (byte)'p',
+                (byte)'M', (byte)'4', (byte)'A', (byte)' ',
+                0x00, 0x00, 0x00, 0x00
+            }
+        ];
+    }
+
     public static IEnumerable<object[]> ValidMediaPayloads()
     {
         yield return

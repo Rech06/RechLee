@@ -10,6 +10,7 @@ public sealed record PostDto(
     string? ThumbnailUrl,
     string? Caption,
     int? DurationSeconds,
+    string? AudioUrl,
     DateTimeOffset CreatedAt,
     PostAuthorDto Author,
     PostStatsDto Stats);

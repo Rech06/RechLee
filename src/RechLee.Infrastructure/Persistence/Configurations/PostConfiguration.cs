@@ -34,6 +34,9 @@ public sealed class PostConfiguration : IEntityTypeConfiguration<Post>
         builder.Property(x => x.ThumbnailUrl)
             .HasMaxLength(Post.ThumbnailUrlMaxLength);
 
+        builder.Property(x => x.AudioUrl)
+            .HasMaxLength(Post.AudioUrlMaxLength);
+
         builder.Property(x => x.Caption)
             .HasMaxLength(Post.CaptionMaxLength);
 

@@ -151,6 +151,7 @@ public sealed class PostReadRepository : IPostReadRepository
                 p.ThumbnailUrl,
                 p.Caption,
                 p.DurationSeconds,
+                p.AudioUrl,
                 p.CreatedAt,
                 new PostAuthorDto(
                     p.Author.Id,
@@ -171,6 +172,7 @@ public sealed class PostReadRepository : IPostReadRepository
             p.ThumbnailUrl,
             p.Caption,
             p.DurationSeconds,
+            p.AudioUrl,
             p.CreatedAt,
             new PostAuthorDto(
                 p.Author.Id,

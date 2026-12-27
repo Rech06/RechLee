@@ -40,6 +40,8 @@ public sealed class AppDbContextModelTests
         var likeType = model.FindEntityType(typeof(Like));
         var commentType = model.FindEntityType(typeof(Comment));
         var followType = model.FindEntityType(typeof(Follow));
+        var conversationType = model.FindEntityType(typeof(Conversation));
+        var messageType = model.FindEntityType(typeof(Message));
 
         Assert.NotNull(appUserType);
         Assert.NotNull(roleType);
@@ -48,6 +50,8 @@ public sealed class AppDbContextModelTests
         Assert.NotNull(likeType);
         Assert.NotNull(commentType);
         Assert.NotNull(followType);
+        Assert.NotNull(conversationType);
+        Assert.NotNull(messageType);
 
         // Assert: Shared PK 1-1 AppUser <-> UserProfile
         var sharedPkForeignKey = userProfileType.GetForeignKeys()
@@ -64,9 +68,16 @@ public sealed class AppDbContextModelTests
 
         Assert.Equal(Post.MediaUrlMaxLength, postType.FindProperty(nameof(Post.MediaUrl))!.GetMaxLength());
         Assert.Equal(Post.ThumbnailUrlMaxLength, postType.FindProperty(nameof(Post.ThumbnailUrl))!.GetMaxLength());
+        Assert.Equal(Post.AudioUrlMaxLength, postType.FindProperty(nameof(Post.AudioUrl))!.GetMaxLength());
         Assert.Equal(Post.CaptionMaxLength, postType.FindProperty(nameof(Post.Caption))!.GetMaxLength());
 
         Assert.Equal(Comment.ContentMaxLength, commentType.FindProperty(nameof(Comment.Content))!.GetMaxLength());
+
+        Assert.Equal(
+            Conversation.LastMessagePreviewMaxLength,
+            conversationType.FindProperty(nameof(Conversation.LastMessagePreview))!.GetMaxLength());
+
+        Assert.Equal(Message.ContentMaxLength, messageType.FindProperty(nameof(Message.Content))!.GetMaxLength());
 
         // Assert: Indexes (unique, composite, descending, partial filter)
         var userNameIndex = userProfileType.GetIndexes()
@@ -106,6 +117,25 @@ public sealed class AppDbContextModelTests
             .Single(i => i.Properties.Select(p => p.Name).SequenceEqual([nameof(Follow.FollowerId), nameof(Follow.FollowingId)]));
         Assert.True(followUniqueIndex.IsUnique);
 
+        var conversationParticipantsIndex = conversationType.GetIndexes()
+            .Single(i => i.Properties.Select(p => p.Name).SequenceEqual(
+                [nameof(Conversation.ParticipantOneId), nameof(Conversation.ParticipantTwoId)]));
+        Assert.True(conversationParticipantsIndex.IsUnique);
+
+        var conversationLastMessageIndex = conversationType.GetIndexes()
+            .Single(i => i.Properties.Select(p => p.Name).SequenceEqual([nameof(Conversation.LastMessageAt)]));
+        Assert.NotNull(conversationLastMessageIndex.IsDescending);
+
+        var messageConversationIndex = messageType.GetIndexes()
+            .Single(i => i.Properties.Select(p => p.Name).SequenceEqual(
+                [nameof(Message.ConversationId), nameof(Message.CreatedAt), nameof(Message.Id)]));
+        Assert.Equal([false, true, true], messageConversationIndex.IsDescending);
+        Assert.Equal("\"IsDeleted\" = false", messageConversationIndex.GetFilter());
+
+        var messageUnreadIndex = messageType.GetIndexes()
+            .Single(i => i.Properties.Select(p => p.Name).SequenceEqual([nameof(Message.RecipientId), nameof(Message.IsRead)]));
+        Assert.Equal("\"IsDeleted\" = false", messageUnreadIndex.GetFilter());
+
         // Assert: CHECK constraints
         var userChecks = userProfileType.GetCheckConstraints().Select(c => c.Sql).ToArray();
         Assert.Contains("\"FollowerCount\" >= 0", userChecks);
@@ -118,8 +148,23 @@ public sealed class AppDbContextModelTests
         var followChecks = followType.GetCheckConstraints().Select(c => c.Sql).ToArray();
         Assert.Contains("\"FollowerId\" <> \"FollowingId\"", followChecks);
 
+        var conversationChecks = conversationType.GetCheckConstraints().Select(c => c.Sql).ToArray();
+        Assert.Contains("\"ParticipantOneId\" <> \"ParticipantTwoId\"", conversationChecks);
+
+        var messageChecks = messageType.GetCheckConstraints().Select(c => c.Sql).ToArray();
+        Assert.Contains("\"SenderId\" <> \"RecipientId\"", messageChecks);
+
         // Assert: DeleteBehavior.Restrict on all Domain foreign keys
-        var domainEntityTypes = new[] { userProfileType, postType, likeType, commentType, followType };
+        var domainEntityTypes = new[]
+        {
+            userProfileType,
+            postType,
+            likeType,
+            commentType,
+            followType,
+            conversationType,
+            messageType
+        };
         foreach (var entityType in domainEntityTypes)
         {
             foreach (var foreignKey in entityType.GetForeignKeys())
@@ -134,14 +179,20 @@ public sealed class AppDbContextModelTests
         Assert.NotEmpty(commentType.GetDeclaredQueryFilters());
         Assert.NotEmpty(likeType.GetDeclaredQueryFilters());
         Assert.NotEmpty(followType.GetDeclaredQueryFilters());
+        Assert.NotEmpty(conversationType.GetDeclaredQueryFilters());
+        Assert.NotEmpty(messageType.GetDeclaredQueryFilters());
 
         // Assert: PostgreSQL DDL script includes descending partial indexes and check constraints
         var createScript = dbContext.Database.GenerateCreateScript();
         Assert.Contains("\"CreatedAt\" DESC, \"Id\" DESC", createScript);
         Assert.Contains("\"AuthorId\", \"CreatedAt\" DESC", createScript);
         Assert.Contains("\"MediaType\", \"CreatedAt\" DESC", createScript);
+        Assert.Contains("\"LastMessageAt\" DESC", createScript);
+        Assert.Contains("\"ConversationId\", \"CreatedAt\" DESC, \"Id\" DESC", createScript);
         Assert.Contains("WHERE \"IsDeleted\" = false", createScript);
         Assert.Contains("CHECK (\"FollowerId\" <> \"FollowingId\")", createScript);
+        Assert.Contains("CHECK (\"ParticipantOneId\" <> \"ParticipantTwoId\")", createScript);
+        Assert.Contains("CHECK (\"SenderId\" <> \"RecipientId\")", createScript);
     }
 
     [Fact]
@@ -175,6 +226,8 @@ public sealed class AppDbContextModelTests
         var like2 = new Like(post2.Id, user1Id);
         var follow1 = new Follow(user2Id, user1Id);
         var follow2 = new Follow(user1Id, user2Id);
+        var conversation = new Conversation(user1Id, user2Id);
+        var message = new Message(conversation.Id, user1Id, user2Id, "Merhaba");
 
         dbContext.Users.AddRange(user1, user2);
         dbContext.UserProfiles.AddRange(profile1, profile2);
@@ -182,6 +235,8 @@ public sealed class AppDbContextModelTests
         dbContext.Comments.AddRange(comment1, comment2);
         dbContext.Likes.AddRange(like1, like2);
         dbContext.Follows.AddRange(follow1, follow2);
+        dbContext.Conversations.Add(conversation);
+        dbContext.Messages.Add(message);
         await dbContext.SaveChangesAsync();
 
         // Act: Soft delete post2, comment2, and profile2
@@ -201,6 +256,8 @@ public sealed class AppDbContextModelTests
         var activeComments = await dbContext.Comments.AsNoTracking().ToListAsync();
         var activeLikes = await dbContext.Likes.AsNoTracking().ToListAsync();
         var activeFollows = await dbContext.Follows.AsNoTracking().ToListAsync();
+        var activeConversations = await dbContext.Conversations.AsNoTracking().ToListAsync();
+        var activeMessages = await dbContext.Messages.AsNoTracking().ToListAsync();
         var allPostsIgnoringFilters = await dbContext.Posts.IgnoreQueryFilters().AsNoTracking().ToListAsync();
 
         // Assert
@@ -216,6 +273,8 @@ public sealed class AppDbContextModelTests
         Assert.Equal(comment1.Id, activeComments[0].Id);
         Assert.Empty(activeLikes);   // like1 user2 (deleted), like2 post2 (deleted)
         Assert.Empty(activeFollows); // both involve profile2 (deleted)
+        Assert.Empty(activeConversations); // involves profile2 (deleted)
+        Assert.Empty(activeMessages); // involves profile2 (deleted)
         Assert.Equal(2, allPostsIgnoringFilters.Count);
     }
 }

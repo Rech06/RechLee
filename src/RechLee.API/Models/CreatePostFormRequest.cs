@@ -12,4 +12,8 @@ public sealed class CreatePostFormRequest
     public string? Caption { get; set; }
 
     public int? DurationSeconds { get; set; }
+
+    public IFormFile? AudioFile { get; set; }
+
+    public string? AudioUrl { get; set; }
 }

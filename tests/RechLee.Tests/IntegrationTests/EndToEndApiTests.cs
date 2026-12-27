@@ -2,10 +2,12 @@ using System.Net;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Text.Json;
+using RechLee.Application.Common;
 using RechLee.Application.DTOs.Admin;
 using RechLee.Application.DTOs.Auth;
 using RechLee.Application.DTOs.Comments;
 using RechLee.Application.DTOs.Likes;
+using RechLee.Application.DTOs.Messages;
 using RechLee.Application.DTOs.Posts;
 using RechLee.Application.DTOs.Users;
 
@@ -627,6 +629,235 @@ public sealed class EndToEndApiTests
         client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", userB.AccessToken);
         var userBWriteResp = await client.PostAsync($"/api/v1/posts/{post.Id}/likes", null);
         Assert.Equal(HttpStatusCode.OK, userBWriteResp.StatusCode);
+    }
+
+    [Fact]
+    public async Task PostAudio_UploadUrlValidationAnd206RangeStreaming_ShouldWorkEndToEnd()
+    {
+        using var factory = new RechLeeWebApplicationFactory();
+        using var client = factory.CreateClient();
+
+        await RegisterAndSetBearerAsync(client, "audio_creator", "audiocreator@rechlee.local", "Audio Creator");
+
+        // 1. Photo + MP3 AudioFile upload -> 201 + AudioUrl + 206 Range streaming
+        var mp3Bytes = TestMediaFactory.CreateValidMp3Id3(64);
+        using (var form = new MultipartFormDataContent())
+        {
+            var photoContent = new ByteArrayContent(TestMediaFactory.CreateValidPng(64));
+            photoContent.Headers.ContentType = new MediaTypeHeaderValue("image/png");
+            form.Add(photoContent, "file", "cover.png");
+
+            var audioContent = new ByteArrayContent(mp3Bytes);
+            audioContent.Headers.ContentType = new MediaTypeHeaderValue("audio/mpeg");
+            form.Add(audioContent, "audioFile", "track.mp3");
+            form.Add(new StringContent("Müzikli fotoğraf"), "caption");
+
+            var resp = await client.PostAsync("/api/v1/posts", form);
+            Assert.Equal(HttpStatusCode.Created, resp.StatusCode);
+
+            var created = await resp.Content.ReadFromJsonAsync<PostDto>(_jsonOptions);
+            Assert.NotNull(created);
+            Assert.NotNull(created.AudioUrl);
+            Assert.StartsWith("/api/v1/media/audios/", created.AudioUrl, StringComparison.Ordinal);
+
+            // Fetch post by ID and verify AudioUrl is projected
+            var fetched = await client.GetFromJsonAsync<PostDto>($"/api/v1/posts/{created.Id}", _jsonOptions);
+            Assert.NotNull(fetched);
+            Assert.Equal(created.AudioUrl, fetched.AudioUrl);
+
+            // 206 Range audio streaming + X-Content-Type-Options: nosniff
+            using var rangeReq = new HttpRequestMessage(HttpMethod.Get, created.AudioUrl);
+            rangeReq.Headers.Range = new RangeHeaderValue(0, 9);
+            var rangeResp = await client.SendAsync(rangeReq);
+
+            Assert.Equal(HttpStatusCode.PartialContent, rangeResp.StatusCode);
+            Assert.Equal("nosniff", rangeResp.Headers.GetValues("X-Content-Type-Options").Single());
+            var slice = await rangeResp.Content.ReadAsByteArrayAsync();
+            Assert.Equal(10, slice.Length);
+            Assert.Equal(mp3Bytes[..10], slice);
+        }
+
+        // 2. Safe local AudioUrl (/audio/track.m4a) -> 201
+        using (var localAudioUrlForm = new MultipartFormDataContent())
+        {
+            var photoContent = new ByteArrayContent(TestMediaFactory.CreateValidJpeg(64));
+            photoContent.Headers.ContentType = new MediaTypeHeaderValue("image/jpeg");
+            localAudioUrlForm.Add(photoContent, "file", "cover.jpg");
+            localAudioUrlForm.Add(new StringContent("/audio/preview-01.m4a"), "audioUrl");
+
+            var resp = await client.PostAsync("/api/v1/posts", localAudioUrlForm);
+            Assert.Equal(HttpStatusCode.Created, resp.StatusCode);
+            var created = await resp.Content.ReadFromJsonAsync<PostDto>(_jsonOptions);
+            Assert.NotNull(created);
+            Assert.Equal("/audio/preview-01.m4a", created.AudioUrl);
+        }
+
+        // 3. Both AudioFile and AudioUrl provided -> 400
+        using (var conflictForm = new MultipartFormDataContent())
+        {
+            var photoContent = new ByteArrayContent(TestMediaFactory.CreateValidPng(64));
+            photoContent.Headers.ContentType = new MediaTypeHeaderValue("image/png");
+            conflictForm.Add(photoContent, "file", "cover.png");
+
+            var audioContent = new ByteArrayContent(TestMediaFactory.CreateValidWav(64));
+            audioContent.Headers.ContentType = new MediaTypeHeaderValue("audio/wav");
+            conflictForm.Add(audioContent, "audioFile", "track.wav");
+            conflictForm.Add(new StringContent("https://cdn.example.com/track.wav"), "audioUrl");
+
+            var resp = await client.PostAsync("/api/v1/posts", conflictForm);
+            Assert.Equal(HttpStatusCode.BadRequest, resp.StatusCode);
+        }
+
+        // 4. Dangerous javascript: AudioUrl -> 400
+        using (var xssForm = new MultipartFormDataContent())
+        {
+            var photoContent = new ByteArrayContent(TestMediaFactory.CreateValidPng(64));
+            photoContent.Headers.ContentType = new MediaTypeHeaderValue("image/png");
+            xssForm.Add(photoContent, "file", "cover.png");
+            xssForm.Add(new StringContent("javascript:alert(1)"), "audioUrl");
+
+            var resp = await client.PostAsync("/api/v1/posts", xssForm);
+            Assert.Equal(HttpStatusCode.BadRequest, resp.StatusCode);
+        }
+
+        // 5. Spoofed .mp3 containing <svg> -> 400
+        using (var fakeMp3Form = new MultipartFormDataContent())
+        {
+            var photoContent = new ByteArrayContent(TestMediaFactory.CreateValidPng(64));
+            photoContent.Headers.ContentType = new MediaTypeHeaderValue("image/png");
+            fakeMp3Form.Add(photoContent, "file", "cover.png");
+
+            var fakeAudio = new ByteArrayContent(TestMediaFactory.CreateFakeSvgPayload());
+            fakeAudio.Headers.ContentType = new MediaTypeHeaderValue("audio/mpeg");
+            fakeMp3Form.Add(fakeAudio, "audioFile", "evil.mp3");
+
+            var resp = await client.PostAsync("/api/v1/posts", fakeMp3Form);
+            Assert.Equal(HttpStatusCode.BadRequest, resp.StatusCode);
+        }
+
+        // 6. AudioFile > 15 MB -> 413 PayloadTooLarge
+        var oversizedMp3 = TestMediaFactory.CreateValidMp3Id3((int)MediaConstants.MaxAudioSizeBytes + 1024);
+        using (var oversizedForm = new MultipartFormDataContent())
+        {
+            var photoContent = new ByteArrayContent(TestMediaFactory.CreateValidPng(64));
+            photoContent.Headers.ContentType = new MediaTypeHeaderValue("image/png");
+            oversizedForm.Add(photoContent, "file", "cover.png");
+
+            var audioContent = new ByteArrayContent(oversizedMp3);
+            audioContent.Headers.ContentType = new MediaTypeHeaderValue("audio/mpeg");
+            oversizedForm.Add(audioContent, "audioFile", "huge.mp3");
+
+            var resp413 = await client.PostAsync("/api/v1/posts", oversizedForm);
+            Assert.Equal(HttpStatusCode.RequestEntityTooLarge, resp413.StatusCode);
+            await AssertProblemDetailsFieldsAsync(resp413, HttpStatusCode.RequestEntityTooLarge, "PAYLOAD_TOO_LARGE");
+        }
+    }
+
+    [Fact]
+    public async Task DirectMessaging_SendListReadAndIdor_ShouldWorkEndToEnd()
+    {
+        using var factory = new RechLeeWebApplicationFactory();
+        using var client = factory.CreateClient();
+
+        // 1. Anonymous request -> 401
+        var anonResp = await client.GetAsync("/api/v1/messages/conversations");
+        Assert.Equal(HttpStatusCode.Unauthorized, anonResp.StatusCode);
+
+        // Register Alice, Bob, Charlie
+        var alice = await RegisterAndSetBearerAsync(client, "alice_dm", "alicedm@rechlee.local", "Alice DM");
+        var bob = await RegisterAndSetBearerAsync(client, "bob_dm", "bobdm@rechlee.local", "Bob DM");
+        var charlie = await RegisterAndSetBearerAsync(client, "charlie_dm", "charliedm@rechlee.local", "Charlie DM");
+
+        // Switch to Alice
+        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", alice.AccessToken);
+
+        // 2. Self-DM -> 422 SELF_MESSAGE_NOT_ALLOWED
+        var selfSendResp = await client.PostAsJsonAsync(
+            "/api/v1/messages",
+            new SendMessageRequest(alice.User.Id, "Kendime mesaj"));
+        Assert.Equal(HttpStatusCode.UnprocessableEntity, selfSendResp.StatusCode);
+        await AssertProblemDetailsFieldsAsync(selfSendResp, HttpStatusCode.UnprocessableEntity, "SELF_MESSAGE_NOT_ALLOWED");
+
+        var selfWithResp = await client.GetAsync($"/api/v1/messages/with/{alice.User.Id}");
+        Assert.Equal(HttpStatusCode.UnprocessableEntity, selfWithResp.StatusCode);
+
+        // Non-existent user -> 404
+        var missingUserResp = await client.GetAsync($"/api/v1/messages/with/{Guid.NewGuid()}");
+        Assert.Equal(HttpStatusCode.NotFound, missingUserResp.StatusCode);
+
+        // 3. Alice sends 2 messages to Bob -> 201 Created
+        var msg1Resp = await client.PostAsJsonAsync("/api/v1/messages", new SendMessageRequest(bob.User.Id, "Selam Bob!"));
+        Assert.Equal(HttpStatusCode.Created, msg1Resp.StatusCode);
+        var msg1 = await msg1Resp.Content.ReadFromJsonAsync<MessageDto>(_jsonOptions);
+        Assert.NotNull(msg1);
+        Assert.False(msg1.IsRead);
+
+        await Task.Delay(5);
+        var msg2Resp = await client.PostAsJsonAsync("/api/v1/messages", new SendMessageRequest(bob.User.Id, "Nasılsın?"));
+        Assert.Equal(HttpStatusCode.Created, msg2Resp.StatusCode);
+        var msg2 = await msg2Resp.Content.ReadFromJsonAsync<MessageDto>(_jsonOptions);
+        Assert.NotNull(msg2);
+        Assert.Equal(msg1.ConversationId, msg2.ConversationId);
+
+        // Switch to Bob: unread-count == 2, conversations shows UnreadCount == 2
+        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", bob.AccessToken);
+
+        var unreadBefore = await client.GetFromJsonAsync<UnreadMessagesCountDto>("/api/v1/messages/unread-count", _jsonOptions);
+        Assert.NotNull(unreadBefore);
+        Assert.Equal(2, unreadBefore.UnreadCount);
+
+        var bobConversations = await client.GetFromJsonAsync<CursorPagedResponse<ConversationDto>>(
+            "/api/v1/messages/conversations",
+            _jsonOptions);
+        Assert.NotNull(bobConversations);
+        var conv = Assert.Single(bobConversations.Items);
+        Assert.Equal(alice.User.Id, conv.OtherUser.Id);
+        Assert.Equal(2, conv.UnreadCount);
+        Assert.Equal("Nasılsın?", conv.LastMessagePreview);
+
+        // Bob reads messages via with/{aliceId} using cursor pagination (limit=1)
+        var page1 = await client.GetFromJsonAsync<CursorPagedResponse<MessageDto>>(
+            $"/api/v1/messages/with/{alice.User.Id}?limit=1",
+            _jsonOptions);
+        Assert.NotNull(page1);
+        Assert.Single(page1.Items);
+        Assert.True(page1.HasMore);
+        Assert.NotNull(page1.NextCursor);
+        Assert.Equal(msg2.Id, page1.Items[0].Id);
+
+        var page2 = await client.GetFromJsonAsync<CursorPagedResponse<MessageDto>>(
+            $"/api/v1/messages/with/{alice.User.Id}?limit=1&cursor={Uri.EscapeDataString(page1.NextCursor)}",
+            _jsonOptions);
+        Assert.NotNull(page2);
+        Assert.Single(page2.Items);
+        Assert.False(page2.HasMore);
+        Assert.Equal(msg1.Id, page2.Items[0].Id);
+
+        // Bob marks conversation as read -> MarkedCount == 2, unread-count == 0
+        var markReadResp = await client.PostAsync($"/api/v1/messages/conversations/{conv.Id}/read", null);
+        Assert.Equal(HttpStatusCode.OK, markReadResp.StatusCode);
+        var markReadDto = await markReadResp.Content.ReadFromJsonAsync<MarkConversationReadResponseDto>(_jsonOptions);
+        Assert.NotNull(markReadDto);
+        Assert.Equal(conv.Id, markReadDto.ConversationId);
+        Assert.Equal(2, markReadDto.MarkedCount);
+
+        var unreadAfter = await client.GetFromJsonAsync<UnreadMessagesCountDto>("/api/v1/messages/unread-count", _jsonOptions);
+        Assert.NotNull(unreadAfter);
+        Assert.Equal(0, unreadAfter.UnreadCount);
+
+        // 4. 3rd-party IDOR checks (Charlie) -> 403 Forbidden
+        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", charlie.AccessToken);
+
+        var charlieReadMsgs = await client.GetAsync($"/api/v1/messages/conversations/{conv.Id}/messages");
+        Assert.Equal(HttpStatusCode.Forbidden, charlieReadMsgs.StatusCode);
+        await AssertProblemDetailsFieldsAsync(charlieReadMsgs, HttpStatusCode.Forbidden, "FORBIDDEN_ACTION");
+
+        var charlieMarkRead = await client.PostAsync($"/api/v1/messages/conversations/{conv.Id}/read", null);
+        Assert.Equal(HttpStatusCode.Forbidden, charlieMarkRead.StatusCode);
+
+        // Non-existent conversation -> 404
+        var missingConvResp = await client.GetAsync($"/api/v1/messages/conversations/{Guid.NewGuid()}/messages");
+        Assert.Equal(HttpStatusCode.NotFound, missingConvResp.StatusCode);
     }
 
     private static async Task<AuthResponse> RegisterAndSetBearerAsync(

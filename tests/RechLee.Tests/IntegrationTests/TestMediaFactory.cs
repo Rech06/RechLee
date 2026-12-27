@@ -43,4 +43,48 @@ internal static class TestMediaFactory
     {
         return Encoding.UTF8.GetBytes("<svg xmlns=\"http://www.w3.org/2000/svg\"><script>alert(1)</script></svg>");
     }
+
+    public static byte[] CreateValidMp3Id3(int totalLength = 64)
+    {
+        var bytes = new byte[Math.Max(16, totalLength)];
+        byte[] header = [(byte)'I', (byte)'D', (byte)'3', 0x03, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00];
+        header.CopyTo(bytes, 0);
+        return bytes;
+    }
+
+    public static byte[] CreateValidMp3FrameSync(int totalLength = 64)
+    {
+        var bytes = new byte[Math.Max(16, totalLength)];
+        byte[] header = [0xFF, 0xFB, 0x90, 0x64];
+        header.CopyTo(bytes, 0);
+        return bytes;
+    }
+
+    public static byte[] CreateValidWav(int totalLength = 64)
+    {
+        var bytes = new byte[Math.Max(44, totalLength)];
+        byte[] header =
+        [
+            (byte)'R', (byte)'I', (byte)'F', (byte)'F',
+            0x24, 0x00, 0x00, 0x00,
+            (byte)'W', (byte)'A', (byte)'V', (byte)'E',
+            (byte)'f', (byte)'m', (byte)'t', (byte)' '
+        ];
+        header.CopyTo(bytes, 0);
+        return bytes;
+    }
+
+    public static byte[] CreateValidM4a(int totalLength = 64)
+    {
+        var bytes = new byte[Math.Max(32, totalLength)];
+        byte[] header =
+        [
+            0x00, 0x00, 0x00, 0x18,
+            (byte)'f', (byte)'t', (byte)'y', (byte)'p',
+            (byte)'M', (byte)'4', (byte)'A', (byte)' ',
+            0x00, 0x00, 0x00, 0x00
+        ];
+        header.CopyTo(bytes, 0);
+        return bytes;
+    }
 }

@@ -4,6 +4,7 @@ using RechLee.Application.Common;
 using RechLee.Application.DTOs.Auth;
 using RechLee.Application.DTOs.Comments;
 using RechLee.Application.DTOs.Media;
+using RechLee.Application.DTOs.Messages;
 using RechLee.Application.DTOs.Posts;
 using RechLee.Application.DTOs.Users;
 using RechLee.Application.Validators;
@@ -210,5 +211,132 @@ public sealed class ValidatorTests
 
         new UpdateAvatarRequestValidator().TestValidate(new UpdateAvatarRequest(null!))
             .ShouldHaveValidationErrorFor(x => x.File);
+
+        var sendMsgNullResult = new SendMessageRequestValidator().TestValidate(new SendMessageRequest(Guid.Empty, null!));
+        sendMsgNullResult.ShouldHaveValidationErrorFor(x => x.RecipientId);
+        sendMsgNullResult.ShouldHaveValidationErrorFor(x => x.Content);
+    }
+
+    [Fact]
+    public void CreatePostRequestValidator_WhenAudioFileAndAudioUrlBothProvided_ShouldFail()
+    {
+        var validator = new CreatePostRequestValidator();
+        using var photoStream = new MemoryStream([0xFF, 0xD8, 0xFF, 0xE0]);
+        using var audioStream = new MemoryStream([(byte)'I', (byte)'D', (byte)'3', 0x03]);
+
+        var request = new CreatePostRequest(
+            new MediaUploadInput(photoStream, "photo.jpg", "image/jpeg", photoStream.Length),
+            Thumbnail: null,
+            Caption: null,
+            DurationSeconds: null,
+            AudioFile: new MediaUploadInput(audioStream, "song.mp3", "audio/mpeg", audioStream.Length),
+            AudioUrl: "https://cdn.example.com/song.mp3");
+
+        var result = validator.TestValidate(request);
+        result.ShouldHaveValidationErrorFor(x => x.AudioUrl);
+    }
+
+    [Theory]
+    [InlineData("https://cdn.example.com/tracks/sample.mp3")]
+    [InlineData("http://localhost:3000/audio/preview.wav")]
+    [InlineData("/audio/sample_01.mp3")]
+    [InlineData("/audio/track-2.wav")]
+    [InlineData("/audio/voice.note.m4a")]
+    public void CreatePostRequestValidator_WhenAudioUrlIsSafe_ShouldPass(string audioUrl)
+    {
+        var validator = new CreatePostRequestValidator();
+        using var photoStream = new MemoryStream([0xFF, 0xD8, 0xFF, 0xE0]);
+        var request = new CreatePostRequest(
+            new MediaUploadInput(photoStream, "photo.jpg", "image/jpeg", photoStream.Length),
+            Thumbnail: null,
+            Caption: null,
+            DurationSeconds: null,
+            AudioFile: null,
+            AudioUrl: audioUrl);
+
+        validator.TestValidate(request).ShouldNotHaveAnyValidationErrors();
+    }
+
+    [Theory]
+    [InlineData("javascript:alert(1)")]
+    [InlineData("data:audio/mpeg;base64,SUQz")]
+    [InlineData("file:///etc/passwd")]
+    [InlineData("https://cdn.example.com/tracks/../secret.mp3")]
+    [InlineData("https://cdn.example.com/tracks//song.mp3")]
+    [InlineData("https://cdn.example.com/tracks\\song.mp3")]
+    [InlineData("https://cdn.example.com/%2e%2e/secret.mp3")]
+    [InlineData("https://cdn.example.com/tracks/%2E/song.mp3")]
+    [InlineData("https://cdn.example.com/song.mp3?next=javascript:alert(1)")]
+    [InlineData("https://cdn.example.com/song.mp3?src=data:text/html,xss")]
+    [InlineData("https://cdn.example.com/song.mp3?x=vbscript:msgbox(1)")]
+    [InlineData("/audio/../secret.mp3")]
+    [InlineData("/audio//double.mp3")]
+    [InlineData("/audio/sub\\track.mp3")]
+    [InlineData("/audio/..mp3")]
+    [InlineData("/audio/wrong.ogg")]
+    [InlineData("https://cdn.example.com/has space.mp3")]
+    [InlineData("   ")]
+    public void CreatePostRequestValidator_WhenAudioUrlIsUnsafeOrInvalid_ShouldFail(string unsafeAudioUrl)
+    {
+        var validator = new CreatePostRequestValidator();
+        using var photoStream = new MemoryStream([0xFF, 0xD8, 0xFF, 0xE0]);
+        var request = new CreatePostRequest(
+            new MediaUploadInput(photoStream, "photo.jpg", "image/jpeg", photoStream.Length),
+            Thumbnail: null,
+            Caption: null,
+            DurationSeconds: null,
+            AudioFile: null,
+            AudioUrl: unsafeAudioUrl);
+
+        validator.TestValidate(request).ShouldHaveValidationErrorFor(x => x.AudioUrl);
+    }
+
+    [Fact]
+    public void CreatePostRequestValidator_WhenAudioFileValidOversizedOrInvalid_ShouldBehaveAsDesigned()
+    {
+        var validator = new CreatePostRequestValidator();
+        using var photoStream = new MemoryStream([0xFF, 0xD8, 0xFF, 0xE0]);
+        using var audioStream = new MemoryStream([(byte)'I', (byte)'D', (byte)'3', 0x03]);
+
+        // Valid .mp3 and > 15 MB length passes validator so storage returns 413 PayloadTooLarge
+        var oversizedAudioRequest = new CreatePostRequest(
+            new MediaUploadInput(photoStream, "photo.jpg", "image/jpeg", photoStream.Length),
+            null,
+            null,
+            null,
+            AudioFile: new MediaUploadInput(audioStream, "big.mp3", "audio/mpeg", MediaConstants.MaxAudioSizeBytes + 1));
+        validator.TestValidate(oversizedAudioRequest).ShouldNotHaveAnyValidationErrors();
+
+        // SVG or invalid MIME fails validator with 400
+        var svgAudioRequest = new CreatePostRequest(
+            new MediaUploadInput(photoStream, "photo.jpg", "image/jpeg", photoStream.Length),
+            null,
+            null,
+            null,
+            AudioFile: new MediaUploadInput(audioStream, "xss.svg", "image/svg+xml", 128));
+        validator.TestValidate(svgAudioRequest).ShouldHaveValidationErrorFor(x => x.AudioFile);
+
+        var badMimeAudioRequest = new CreatePostRequest(
+            new MediaUploadInput(photoStream, "photo.jpg", "image/jpeg", photoStream.Length),
+            null,
+            null,
+            null,
+            AudioFile: new MediaUploadInput(audioStream, "track.mp3", "text/plain", 128));
+        validator.TestValidate(badMimeAudioRequest).ShouldHaveValidationErrorFor(x => x.AudioFile);
+    }
+
+    [Fact]
+    public void SendMessageRequestValidator_ShouldValidateRecipientAndContent()
+    {
+        var validator = new SendMessageRequestValidator();
+
+        validator.TestValidate(new SendMessageRequest(Guid.Empty, "Merhaba"))
+            .ShouldHaveValidationErrorFor(x => x.RecipientId);
+        validator.TestValidate(new SendMessageRequest(Guid.NewGuid(), "   "))
+            .ShouldHaveValidationErrorFor(x => x.Content);
+        validator.TestValidate(new SendMessageRequest(Guid.NewGuid(), new string('x', Message.ContentMaxLength + 1)))
+            .ShouldHaveValidationErrorFor(x => x.Content);
+        validator.TestValidate(new SendMessageRequest(Guid.NewGuid(), "Selam!"))
+            .ShouldNotHaveAnyValidationErrors();
     }
 }

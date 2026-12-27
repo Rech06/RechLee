@@ -19,6 +19,10 @@ public interface IMediaStorageService
         MediaUploadInput file,
         CancellationToken cancellationToken = default);
 
+    Task<string> SaveAudioAsync(
+        MediaUploadInput file,
+        CancellationToken cancellationToken = default);
+
     MediaFileDescriptor? GetMediaFile(string bucket, string fileName);
 
     void TryDeleteMedia(string? urlPath);

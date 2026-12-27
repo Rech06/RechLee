@@ -128,6 +128,41 @@ public sealed class ArchitectureBoundaryTests
         }
     }
 
+    [Fact]
+    public void MessagingAndAudioFeatures_ShouldResideInExpectedCleanArchitectureLayers()
+    {
+        // Arrange
+        var domainAssembly = Assembly.Load(DomainAssemblyName);
+        var applicationAssembly = Assembly.Load(ApplicationAssemblyName);
+        var infrastructureAssembly = Assembly.Load(InfrastructureAssemblyName);
+        var apiAssembly = Assembly.Load(ApiAssemblyName);
+
+        // Act
+        var conversationType = domainAssembly.GetType("RechLee.Domain.Entities.Conversation");
+        var messageType = domainAssembly.GetType("RechLee.Domain.Entities.Message");
+        var messageServiceInterface = applicationAssembly.GetType("RechLee.Application.Services.Messages.IMessageService");
+        var messageServiceImpl = applicationAssembly.GetType("RechLee.Application.Services.Messages.MessageService");
+        var messageReadRepoImpl = infrastructureAssembly.GetType("RechLee.Infrastructure.Persistence.Repositories.MessageReadRepository");
+        var messagesController = apiAssembly.GetType("RechLee.API.Controllers.MessagesController");
+        var postDto = applicationAssembly.GetType("RechLee.Application.DTOs.Posts.PostDto");
+
+        // Assert
+        Assert.NotNull(conversationType);
+        Assert.NotNull(messageType);
+        Assert.NotNull(messageServiceInterface);
+        Assert.NotNull(messageServiceImpl);
+        Assert.NotNull(messageReadRepoImpl);
+        Assert.NotNull(messagesController);
+        Assert.NotNull(postDto?.GetProperty("AudioUrl"));
+
+        // Controller doğrudan DbContext veya Repository almamalı
+        var ctorParamTypes = messagesController.GetConstructors()
+            .SelectMany(c => c.GetParameters())
+            .Select(p => p.ParameterType)
+            .ToArray();
+        Assert.Equal([messageServiceInterface], ctorParamTypes);
+    }
+
     private static string[] GetReferencedAssemblyNames(Assembly assembly)
     {
         return assembly

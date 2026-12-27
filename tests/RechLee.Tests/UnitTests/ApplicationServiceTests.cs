@@ -9,10 +9,12 @@ using RechLee.Application.Common.Exceptions;
 using RechLee.Application.DTOs.Auth;
 using RechLee.Application.DTOs.Comments;
 using RechLee.Application.DTOs.Media;
+using RechLee.Application.DTOs.Messages;
 using RechLee.Application.DTOs.Posts;
 using RechLee.Application.DTOs.Users;
 using RechLee.Application.Services.Auth;
 using RechLee.Application.Services.Comments;
+using RechLee.Application.Services.Messages;
 using RechLee.Application.Services.Posts;
 using RechLee.Application.Services.Users;
 using RechLee.Application.Validators;
@@ -204,6 +206,104 @@ public sealed class ApplicationServiceTests
         Assert.Equal("SELF_FOLLOW_NOT_ALLOWED", ex.ErrorCode);
     }
 
+    [Fact]
+    public async Task PostService_CreatePostAsync_WhenAudioFileUploadedAndSaveFails_ShouldCleanUpUploadedAudio()
+    {
+        // Arrange
+        var userId = Guid.NewGuid();
+        var storage = new RecordingMediaStorage();
+        var postService = new PostService(
+            new StubCurrentUser(userId),
+            new InMemoryGenericRepo<Post>(),
+            new StubPostReadRepo(),
+            storage,
+            new ThrowingUnitOfWork(),
+            new CreatePostRequestValidator());
+
+        using var photoStream = new MemoryStream([0xFF, 0xD8, 0xFF, 0xE0]);
+        using var audioStream = new MemoryStream([(byte)'I', (byte)'D', (byte)'3', 0x03]);
+        var request = new CreatePostRequest(
+            new MediaUploadInput(photoStream, "photo.jpg", "image/jpeg", photoStream.Length),
+            Thumbnail: null,
+            Caption: "Sesli gönderi",
+            DurationSeconds: null,
+            AudioFile: new MediaUploadInput(audioStream, "song.mp3", "audio/mpeg", audioStream.Length));
+
+        // Act & Assert
+        await Assert.ThrowsAsync<InvalidOperationException>(() => postService.CreatePostAsync(request));
+        Assert.Contains("/api/v1/media/photos/a.jpg", storage.DeletedPaths);
+        Assert.Contains("/api/v1/media/audios/a.mp3", storage.DeletedPaths);
+    }
+
+    [Fact]
+    public async Task MessageService_ShouldEnforceSelfDmForbiddenAndIdempotentRead()
+    {
+        // Arrange
+        var aliceId = Guid.NewGuid();
+        var bobId = Guid.NewGuid();
+        var charlieId = Guid.NewGuid();
+        var alice = new UserProfile(aliceId, "alice", "Alice");
+        var bob = new UserProfile(bobId, "bob", "Bob");
+
+        var userRepo = new InMemoryGenericRepo<UserProfile>(alice, bob);
+        var conversationRepo = new InMemoryGenericRepo<Conversation>();
+        var messageRepo = new InMemoryGenericRepo<Message>();
+        var messageReadRepo = new InMemoryMessageReadRepo(conversationRepo, messageRepo);
+        var unitOfWork = new FakeUnitOfWork();
+
+        var aliceService = new MessageService(
+            new StubCurrentUser(aliceId),
+            userRepo,
+            conversationRepo,
+            messageRepo,
+            messageReadRepo,
+            new PassthroughTransactionManager(),
+            unitOfWork,
+            new SendMessageRequestValidator());
+
+        // Self-DM -> BusinessRuleException (422)
+        var selfEx = await Assert.ThrowsAsync<BusinessRuleException>(() =>
+            aliceService.SendMessageAsync(new SendMessageRequest(aliceId, "Kendime")));
+        Assert.Equal("SELF_MESSAGE_NOT_ALLOWED", selfEx.ErrorCode);
+
+        // Alice -> Bob message
+        var sent = await aliceService.SendMessageAsync(new SendMessageRequest(bobId, "  Merhaba Bob!  "));
+        Assert.Equal("Merhaba Bob!", sent.Content);
+        Assert.False(sent.IsRead);
+
+        // 3rd-party Charlie cannot read or mark read -> ForbiddenException (403)
+        var charlieService = new MessageService(
+            new StubCurrentUser(charlieId),
+            userRepo,
+            conversationRepo,
+            messageRepo,
+            messageReadRepo,
+            new PassthroughTransactionManager(),
+            unitOfWork,
+            new SendMessageRequestValidator());
+
+        await Assert.ThrowsAsync<ForbiddenException>(() =>
+            charlieService.GetConversationMessagesAsync(sent.ConversationId));
+        await Assert.ThrowsAsync<ForbiddenException>(() =>
+            charlieService.MarkConversationAsReadAsync(sent.ConversationId));
+
+        // Bob marks as read -> MarkedCount == 1, second call -> 0
+        var bobService = new MessageService(
+            new StubCurrentUser(bobId),
+            userRepo,
+            conversationRepo,
+            messageRepo,
+            messageReadRepo,
+            new PassthroughTransactionManager(),
+            unitOfWork,
+            new SendMessageRequestValidator());
+
+        var firstRead = await bobService.MarkConversationAsReadAsync(sent.ConversationId);
+        var secondRead = await bobService.MarkConversationAsReadAsync(sent.ConversationId);
+        Assert.Equal(1, firstRead.MarkedCount);
+        Assert.Equal(0, secondRead.MarkedCount);
+    }
+
     private static AuthService CreateAuthService(
         IIdentityService identityService,
         ITokenService tokenService,
@@ -390,6 +490,9 @@ public sealed class ApplicationServiceTests
         public Task<string> SaveAvatarAsync(MediaUploadInput file, CancellationToken cancellationToken = default)
             => Task.FromResult("/api/v1/media/avatars/a.jpg");
 
+        public Task<string> SaveAudioAsync(MediaUploadInput file, CancellationToken cancellationToken = default)
+            => Task.FromResult("/api/v1/media/audios/a.mp3");
+
         public MediaFileDescriptor? GetMediaFile(string bucket, string fileName) => null;
 
         public void TryDeleteMedia(string? urlPath) { }
@@ -413,5 +516,93 @@ public sealed class ApplicationServiceTests
             SaveCount++;
             return Task.FromResult(1);
         }
+    }
+
+    private sealed class ThrowingUnitOfWork : IUnitOfWork
+    {
+        public Task<int> SaveChangesAsync(CancellationToken cancellationToken = default)
+            => throw new InvalidOperationException("Simulated DB failure");
+    }
+
+    private sealed class RecordingMediaStorage : IMediaStorageService
+    {
+        public List<string> DeletedPaths { get; } = [];
+
+        public Task<StoredMediaResult> SavePostMediaAsync(MediaUploadInput file, CancellationToken cancellationToken = default)
+            => Task.FromResult(new StoredMediaResult("/api/v1/media/photos/a.jpg", MediaType.Photo));
+
+        public Task<string> SaveThumbnailAsync(MediaUploadInput file, CancellationToken cancellationToken = default)
+            => Task.FromResult("/api/v1/media/thumbnails/t.jpg");
+
+        public Task<string> SaveAvatarAsync(MediaUploadInput file, CancellationToken cancellationToken = default)
+            => Task.FromResult("/api/v1/media/avatars/a.jpg");
+
+        public Task<string> SaveAudioAsync(MediaUploadInput file, CancellationToken cancellationToken = default)
+            => Task.FromResult("/api/v1/media/audios/a.mp3");
+
+        public MediaFileDescriptor? GetMediaFile(string bucket, string fileName) => null;
+
+        public void TryDeleteMedia(string? urlPath)
+        {
+            if (!string.IsNullOrWhiteSpace(urlPath))
+            {
+                DeletedPaths.Add(urlPath);
+            }
+        }
+    }
+
+    private sealed class InMemoryMessageReadRepo(
+        InMemoryGenericRepo<Conversation> conversationRepo,
+        InMemoryGenericRepo<Message> messageRepo) : IMessageReadRepository
+    {
+        public Task<CursorPagedResponse<ConversationDto>> GetConversationsAsync(
+            Guid currentUserId,
+            DateTimeOffset? cursorTimestamp,
+            Guid? cursorId,
+            int limit,
+            CancellationToken cancellationToken = default)
+            => Task.FromResult(new CursorPagedResponse<ConversationDto>([], null, false));
+
+        public Task<Guid?> GetConversationIdByParticipantsAsync(
+            Guid participantOneId,
+            Guid participantTwoId,
+            CancellationToken cancellationToken = default)
+        {
+            var match = conversationRepo.Items.FirstOrDefault(
+                c => c.ParticipantOneId == participantOneId && c.ParticipantTwoId == participantTwoId);
+            return Task.FromResult(match?.Id);
+        }
+
+        public Task<Conversation?> GetConversationByParticipantsForUpdateAsync(
+            Guid participantOneId,
+            Guid participantTwoId,
+            CancellationToken cancellationToken = default)
+        {
+            var match = conversationRepo.Items.FirstOrDefault(
+                c => c.ParticipantOneId == participantOneId && c.ParticipantTwoId == participantTwoId);
+            return Task.FromResult(match);
+        }
+
+        public Task<CursorPagedResponse<MessageDto>> GetConversationMessagesAsync(
+            Guid conversationId,
+            DateTimeOffset? cursorCreatedAt,
+            Guid? cursorId,
+            int limit,
+            CancellationToken cancellationToken = default)
+            => Task.FromResult(new CursorPagedResponse<MessageDto>([], null, false));
+
+        public Task<IReadOnlyList<Message>> GetUnreadMessagesForUpdateAsync(
+            Guid conversationId,
+            Guid recipientId,
+            CancellationToken cancellationToken = default)
+        {
+            IReadOnlyList<Message> result = messageRepo.Items
+                .Where(m => m.ConversationId == conversationId && m.RecipientId == recipientId && !m.IsRead && !m.IsDeleted)
+                .ToArray();
+            return Task.FromResult(result);
+        }
+
+        public Task<int> GetUnreadCountAsync(Guid currentUserId, CancellationToken cancellationToken = default)
+            => Task.FromResult(messageRepo.Items.Count(m => m.RecipientId == currentUserId && !m.IsRead && !m.IsDeleted));
     }
 }

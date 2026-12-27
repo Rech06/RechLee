@@ -18,4 +18,6 @@ public sealed class MediaStorageOptions
     public long MaxThumbnailSizeBytes { get; init; } = MediaConstants.MaxThumbnailSizeBytes;
 
     public long MaxAvatarSizeBytes { get; init; } = MediaConstants.MaxAvatarSizeBytes;
+
+    public long MaxAudioSizeBytes { get; init; } = MediaConstants.MaxAudioSizeBytes;
 }

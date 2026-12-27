@@ -71,6 +71,7 @@ public static class DependencyInjection
         services.AddScoped<IAdminReadRepository, AdminReadRepository>();
         services.AddScoped<ILikeRepository, LikeRepository>();
         services.AddScoped<IFollowRepository, FollowRepository>();
+        services.AddScoped<IMessageReadRepository, MessageReadRepository>();
 
         services.AddScoped<ICurrentUserService, CurrentUserService>();
         services.AddScoped<ITokenService, JwtTokenService>();

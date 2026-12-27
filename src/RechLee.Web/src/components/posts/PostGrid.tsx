@@ -56,7 +56,15 @@ function PostGridTile({
       )}
 
       <div className="rl-grid-tile-overlay d-flex flex-column justify-content-between p-2 text-white">
-        <div className="d-flex justify-content-end">
+        <div className="d-flex justify-content-end gap-1">
+          {post.audioUrl ? (
+            <span
+              className="badge text-bg-dark bg-opacity-75 d-inline-flex align-items-center"
+              aria-label="Müzikli gönderi"
+            >
+              <i className="bi bi-music-note-beamed" aria-hidden="true" />
+            </span>
+          ) : null}
           {isVideo ? (
             <span className="badge text-bg-dark bg-opacity-75 d-inline-flex align-items-center gap-1">
               <i className="bi bi-play-fill" aria-hidden="true" />

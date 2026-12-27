@@ -4,6 +4,7 @@ using RechLee.Application.Services.Admin;
 using RechLee.Application.Services.Auth;
 using RechLee.Application.Services.Comments;
 using RechLee.Application.Services.Likes;
+using RechLee.Application.Services.Messages;
 using RechLee.Application.Services.Posts;
 using RechLee.Application.Services.Users;
 using RechLee.Application.Validators;
@@ -27,6 +28,7 @@ public static class DependencyInjection
         services.AddScoped<ICommentService, CommentService>();
         services.AddScoped<IUserService, UserService>();
         services.AddScoped<IAdminService, AdminService>();
+        services.AddScoped<IMessageService, MessageService>();
 
         return services;
     }

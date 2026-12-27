@@ -43,12 +43,14 @@ export function ReelsCard({
   onRequestDelete,
 }: ReelsCardProps) {
   const videoRef = useRef<HTMLVideoElement | null>(null);
+  const audioRef = useRef<HTMLAudioElement | null>(null);
   const flashTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const [isManuallyPaused, setIsManuallyPaused] = useState(false);
   const [flashIcon, setFlashIcon] = useState<"play" | "pause" | null>(null);
   const [mediaFailed, setMediaFailed] = useState(false);
   const [posterFailed, setPosterFailed] = useState(false);
+  const [audioFailed, setAudioFailed] = useState(false);
 
   const isVideo = post.mediaType === "ReelsVideo";
   const isOwner = currentUserId !== null && currentUserId === post.author.id;
@@ -56,10 +58,14 @@ export function ReelsCard({
   const safeThumbnailUrl = isSafeMediaUrl(post.thumbnailUrl)
     ? post.thumbnailUrl
     : null;
+  const safeAudioUrl = isSafeMediaUrl(post.audioUrl) ? post.audioUrl : null;
+  const hasAudio = safeAudioUrl !== null && !audioFailed;
+  const isPlayable = isVideo || hasAudio;
 
   useEffect(() => {
     setMediaFailed(false);
     setPosterFailed(false);
+    setAudioFailed(false);
   }, [post.id]);
 
   useEffect(() => {
@@ -99,6 +105,36 @@ export function ReelsCard({
   }, [isActive, shouldMountVideo, isManuallyPaused, isMuted, isVideo, onForceMute]);
 
   useEffect(() => {
+    const audio = audioRef.current;
+    if (!hasAudio || !audio) {
+      return;
+    }
+
+    audio.muted = isMuted;
+
+    if (isActive && !isManuallyPaused) {
+      const playPromise = audio.play();
+      if (playPromise !== undefined) {
+        playPromise.catch((err: unknown) => {
+          if (!isMuted) {
+            onForceMute();
+            audio.muted = true;
+            audio.play().catch((mutedErr: unknown) => {
+              console.debug("Muted audio autoplay also blocked:", mutedErr);
+              setIsManuallyPaused(true);
+            });
+          } else {
+            console.debug("Audio autoplay prevented by browser:", err);
+            setIsManuallyPaused(true);
+          }
+        });
+      }
+    } else {
+      audio.pause();
+    }
+  }, [hasAudio, isActive, isManuallyPaused, isMuted, onForceMute]);
+
+  useEffect(() => {
     return () => {
       if (flashTimerRef.current) {
         clearTimeout(flashTimerRef.current);
@@ -116,8 +152,8 @@ export function ReelsCard({
     }, 650);
   };
 
-  const handleVideoTap = () => {
-    if (!isVideo) {
+  const handleMediaTap = () => {
+    if (!isPlayable) {
       return;
     }
     setIsManuallyPaused((prev) => {
@@ -141,8 +177,8 @@ export function ReelsCard({
               loop
               muted={isMuted}
               preload="metadata"
-              className="rl-media-cover"
-              onClick={handleVideoTap}
+              className="rl-media-cover rl-media-interactive"
+              onClick={handleMediaTap}
               onError={() => setMediaFailed(true)}
             />
           ) : safeThumbnailUrl && !posterFailed ? (
@@ -154,8 +190,8 @@ export function ReelsCard({
             />
           ) : (
             <div
-              className="w-100 h-100 d-flex flex-column align-items-center justify-content-center p-4 text-center text-secondary"
-              onClick={handleVideoTap}
+              className="w-100 h-100 d-flex flex-column align-items-center justify-content-center p-4 text-center text-secondary rl-media-interactive"
+              onClick={handleMediaTap}
             >
               <i className="bi bi-film rl-media-fallback-icon mb-2" aria-hidden="true" />
               <p className="small mb-1 text-light fw-semibold">
@@ -168,11 +204,17 @@ export function ReelsCard({
           <img
             src={safeMediaUrl}
             alt={post.caption ?? `@${post.author.userName} fotoğraf paylaşımı`}
-            className="rl-media-cover"
+            className={`rl-media-cover ${isPlayable ? "rl-media-interactive" : ""}`}
+            onClick={isPlayable ? handleMediaTap : undefined}
             onError={() => setMediaFailed(true)}
           />
         ) : (
-          <div className="w-100 h-100 d-flex flex-column align-items-center justify-content-center p-4 text-center text-secondary">
+          <div
+            className={`w-100 h-100 d-flex flex-column align-items-center justify-content-center p-4 text-center text-secondary ${
+              isPlayable ? "rl-media-interactive" : ""
+            }`}
+            onClick={isPlayable ? handleMediaTap : undefined}
+          >
             <i className="bi bi-image rl-media-fallback-icon mb-2" aria-hidden="true" />
             <p className="small mb-1 text-light fw-semibold">
               @{post.author.userName}
@@ -181,8 +223,19 @@ export function ReelsCard({
           </div>
         )}
 
+        {hasAudio ? (
+          <audio
+            ref={audioRef}
+            src={safeAudioUrl}
+            loop
+            muted={isMuted}
+            preload="metadata"
+            onError={() => setAudioFailed(true)}
+          />
+        ) : null}
+
         {/* Oynat / Duraklat Geçici İkonu */}
-        {flashIcon || (isVideo && isManuallyPaused && isActive) ? (
+        {flashIcon || (isPlayable && isManuallyPaused && isActive) ? (
           <div className="rl-play-flash" aria-hidden="true">
             <i
               className={`bi ${
@@ -212,6 +265,18 @@ export function ReelsCard({
               {formatRelativeTime(post.createdAt)}
             </span>
           </div>
+
+          {hasAudio ? (
+            <div className="mb-2">
+              <span className="rl-music-badge badge rounded-pill d-inline-flex align-items-center gap-1">
+                <i className="bi bi-music-note-beamed" aria-hidden="true" />
+                <span>Arka Plan Müziği</span>
+                {isActive && isMuted ? (
+                  <span className="opacity-75">· Sessiz</span>
+                ) : null}
+              </span>
+            </div>
+          ) : null}
 
           {post.caption ? (
             <p className="mb-0 small text-white rl-caption-clamp text-break">
@@ -303,7 +368,7 @@ export function ReelsCard({
         </div>
 
         {/* Ses Kontrolü */}
-        {isVideo ? (
+        {isPlayable ? (
           <button
             type="button"
             className="rl-rail-btn"

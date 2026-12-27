@@ -9,4 +9,6 @@ public sealed record CreatePostRequest(
     MediaUploadInput File,
     MediaUploadInput? Thumbnail,
     string? Caption,
-    int? DurationSeconds);
+    int? DurationSeconds,
+    MediaUploadInput? AudioFile = null,
+    string? AudioUrl = null);

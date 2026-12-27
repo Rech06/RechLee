@@ -22,6 +22,13 @@ public sealed partial class MagicByteMediaStorageService : IMediaStorageService
     private const int HeaderProbeLength = 512;
     private const int CopyBufferSize = 81920;
 
+    private enum MediaKind
+    {
+        Image,
+        Video,
+        Audio
+    }
+
     private static readonly IReadOnlyDictionary<string, string> _mimeTypesByExtension =
         new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
         {
@@ -30,7 +37,10 @@ public sealed partial class MagicByteMediaStorageService : IMediaStorageService
             [".png"] = "image/png",
             [".webp"] = "image/webp",
             [".mp4"] = "video/mp4",
-            [".webm"] = "video/webm"
+            [".webm"] = "video/webm",
+            [".mp3"] = "audio/mpeg",
+            [".wav"] = "audio/wav",
+            [".m4a"] = "audio/mp4"
         };
 
     private static readonly HashSet<string> _allowedBuckets = new(StringComparer.Ordinal)
@@ -38,7 +48,8 @@ public sealed partial class MagicByteMediaStorageService : IMediaStorageService
         MediaConstants.VideosBucket,
         MediaConstants.PhotosBucket,
         MediaConstants.ThumbnailsBucket,
-        MediaConstants.AvatarsBucket
+        MediaConstants.AvatarsBucket,
+        MediaConstants.AudiosBucket
     };
 
     private readonly string _rootDirectory;
@@ -80,7 +91,7 @@ public sealed partial class MagicByteMediaStorageService : IMediaStorageService
                 MediaConstants.VideosBucket,
                 extension,
                 maxVideoSize,
-                isVideo: true,
+                MediaKind.Video,
                 cancellationToken);
 
             return new StoredMediaResult(urlPath, MediaType.ReelsVideo);
@@ -97,7 +108,7 @@ public sealed partial class MagicByteMediaStorageService : IMediaStorageService
                 MediaConstants.PhotosBucket,
                 extension,
                 maxPhotoSize,
-                isVideo: false,
+                MediaKind.Image,
                 cancellationToken);
 
             return new StoredMediaResult(urlPath, MediaType.Photo);
@@ -127,7 +138,7 @@ public sealed partial class MagicByteMediaStorageService : IMediaStorageService
             MediaConstants.ThumbnailsBucket,
             extension,
             maxThumbnailSize,
-            isVideo: false,
+            MediaKind.Image,
             cancellationToken);
     }
 
@@ -152,7 +163,32 @@ public sealed partial class MagicByteMediaStorageService : IMediaStorageService
             MediaConstants.AvatarsBucket,
             extension,
             maxAvatarSize,
-            isVideo: false,
+            MediaKind.Image,
+            cancellationToken);
+    }
+
+    public async Task<string> SaveAudioAsync(
+        MediaUploadInput file,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(file);
+
+        var extension = GetValidatedExtension(file);
+        if (!MediaConstants.IsAudioExtension(extension))
+        {
+            throw CreateValidationError("Ses dosyası yalnızca .mp3, .wav veya .m4a olabilir.");
+        }
+
+        var maxAudioSize = _options.MaxAudioSizeBytes > 0
+            ? _options.MaxAudioSizeBytes
+            : MediaConstants.MaxAudioSizeBytes;
+
+        return await SaveValidatedFileAsync(
+            file,
+            MediaConstants.AudiosBucket,
+            extension,
+            maxAudioSize,
+            MediaKind.Audio,
             cancellationToken);
     }
 
@@ -234,7 +270,7 @@ public sealed partial class MagicByteMediaStorageService : IMediaStorageService
         string bucket,
         string extension,
         long maxSizeBytes,
-        bool isVideo,
+        MediaKind mediaKind,
         CancellationToken cancellationToken)
     {
         if (file.Length <= 0)
@@ -249,7 +285,7 @@ public sealed partial class MagicByteMediaStorageService : IMediaStorageService
                 "PAYLOAD_TOO_LARGE");
         }
 
-        ValidateDeclaredMimeType(file.ContentType, isVideo);
+        ValidateDeclaredMimeType(file.ContentType, mediaKind);
 
         if (file.Content.CanSeek)
         {
@@ -345,7 +381,7 @@ public sealed partial class MagicByteMediaStorageService : IMediaStorageService
         return extension;
     }
 
-    private static void ValidateDeclaredMimeType(string? contentType, bool isVideo)
+    private static void ValidateDeclaredMimeType(string? contentType, MediaKind mediaKind)
     {
         if (string.IsNullOrWhiteSpace(contentType))
         {
@@ -353,9 +389,12 @@ public sealed partial class MagicByteMediaStorageService : IMediaStorageService
         }
 
         var normalized = contentType.Split(';', 2)[0].Trim();
-        var allowedMimeTypes = isVideo
-            ? MediaConstants.AllowedVideoMimeTypes
-            : MediaConstants.AllowedImageMimeTypes;
+        var allowedMimeTypes = mediaKind switch
+        {
+            MediaKind.Video => MediaConstants.AllowedVideoMimeTypes,
+            MediaKind.Audio => MediaConstants.AllowedAudioMimeTypes,
+            _ => MediaConstants.AllowedImageMimeTypes
+        };
 
         if (!allowedMimeTypes.Contains(normalized, StringComparer.OrdinalIgnoreCase))
         {
@@ -423,6 +462,18 @@ public sealed partial class MagicByteMediaStorageService : IMediaStorageService
             ".webm" => header.Length >= 4 &&
                 header[0] == 0x1A && header[1] == 0x45 && header[2] == 0xDF && header[3] == 0xA3,
 
+            ".mp3" => (header.Length >= 3 &&
+                       header[0] == (byte)'I' && header[1] == (byte)'D' && header[2] == (byte)'3') ||
+                      (header.Length >= 2 &&
+                       header[0] == 0xFF && (header[1] & 0xE0) == 0xE0 && (header[1] & 0x06) != 0),
+
+            ".wav" => header.Length >= 12 &&
+                header[0] == (byte)'R' && header[1] == (byte)'I' && header[2] == (byte)'F' && header[3] == (byte)'F' &&
+                header[8] == (byte)'W' && header[9] == (byte)'A' && header[10] == (byte)'V' && header[11] == (byte)'E',
+
+            ".m4a" => header.Length >= 12 &&
+                header[4] == (byte)'f' && header[5] == (byte)'t' && header[6] == (byte)'y' && header[7] == (byte)'p',
+
             _ => false
         };
 
@@ -437,9 +488,9 @@ public sealed partial class MagicByteMediaStorageService : IMediaStorageService
         return new ValidationException([new ValidationFailure("File", message)]);
     }
 
-    [GeneratedRegex("^[a-fA-F0-9]{32}\\.(mp4|webm|jpg|jpeg|png|webp)$", RegexOptions.CultureInvariant)]
+    [GeneratedRegex("^[a-fA-F0-9]{32}\\.(mp4|webm|jpg|jpeg|png|webp|mp3|wav|m4a)$", RegexOptions.CultureInvariant)]
     private static partial Regex SafeMediaFileNameRegex();
 
-    [GeneratedRegex("^/api/v1/media/(videos|photos|thumbnails|avatars)/([a-fA-F0-9]{32}\\.(mp4|webm|jpg|jpeg|png|webp))$", RegexOptions.CultureInvariant)]
+    [GeneratedRegex("^/api/v1/media/(videos|photos|thumbnails|avatars|audios)/([a-fA-F0-9]{32}\\.(mp4|webm|jpg|jpeg|png|webp|mp3|wav|m4a))$", RegexOptions.CultureInvariant)]
     private static partial Regex MediaUrlPathRegex();
 }

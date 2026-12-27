@@ -2,10 +2,13 @@
 
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { useState, type ReactNode } from "react";
+import { useCallback, useEffect, useState, type ReactNode } from "react";
 import { useAuth } from "@/components/providers/AuthProvider";
 import { useToast } from "@/components/providers/ToastProvider";
 import { Avatar } from "@/components/ui/Avatar";
+import { MESSAGES_UPDATED_EVENT, messagesApi } from "@/lib/api/client";
+
+const UNREAD_POLL_INTERVAL_MS = 12000;
 
 interface AppShellProps {
   children: ReactNode;
@@ -18,12 +21,65 @@ export function AppShell({ children, fullHeightViewport = false }: AppShellProps
   const { user, isLoading, logout } = useAuth();
   const { showToast } = useToast();
   const [isLoggingOut, setIsLoggingOut] = useState(false);
+  const [unreadMessagesCount, setUnreadMessagesCount] = useState(0);
 
   const profileHref = user ? `/profile/${encodeURIComponent(user.userName)}` : "/profile";
   const isFeedActive = pathname === "/";
   const isSearchActive = pathname.startsWith("/search");
   const isCreateActive = pathname.startsWith("/create");
+  const isMessagesActive = pathname.startsWith("/messages");
   const isProfileActive = pathname.startsWith("/profile");
+
+  const refreshUnreadCount = useCallback(async () => {
+    if (!user) {
+      setUnreadMessagesCount(0);
+      return;
+    }
+
+    try {
+      const result = await messagesApi.getUnreadCount();
+      setUnreadMessagesCount(Math.max(0, result.unreadCount));
+    } catch (err: unknown) {
+      console.debug("Unread message count refresh skipped:", err);
+    }
+  }, [user]);
+
+  useEffect(() => {
+    if (isLoading || !user) {
+      setUnreadMessagesCount(0);
+      return;
+    }
+
+    void refreshUnreadCount();
+
+    const intervalId = setInterval(() => {
+      if (document.visibilityState === "visible") {
+        void refreshUnreadCount();
+      }
+    }, UNREAD_POLL_INTERVAL_MS);
+
+    const handleVisibilityChange = () => {
+      if (document.visibilityState === "visible") {
+        void refreshUnreadCount();
+      }
+    };
+
+    const handleMessagesUpdated = () => {
+      void refreshUnreadCount();
+    };
+
+    document.addEventListener("visibilitychange", handleVisibilityChange);
+    window.addEventListener(MESSAGES_UPDATED_EVENT, handleMessagesUpdated);
+
+    return () => {
+      clearInterval(intervalId);
+      document.removeEventListener("visibilitychange", handleVisibilityChange);
+      window.removeEventListener(MESSAGES_UPDATED_EVENT, handleMessagesUpdated);
+    };
+  }, [isLoading, refreshUnreadCount, user]);
+
+  const formattedUnreadBadge =
+    unreadMessagesCount > 99 ? "99+" : String(unreadMessagesCount);
 
   const handleLogout = async () => {
     setIsLoggingOut(true);
@@ -83,6 +139,27 @@ export function AppShell({ children, fullHeightViewport = false }: AppShellProps
                 aria-hidden="true"
               />
               <span>Oluştur</span>
+            </Link>
+
+            <Link
+              href="/messages"
+              className={`rl-nav-link ${isMessagesActive ? "rl-nav-link-active" : ""}`}
+              aria-label={
+                unreadMessagesCount > 0
+                  ? `Mesajlar (${unreadMessagesCount} okunmamış)`
+                  : "Mesajlar"
+              }
+            >
+              <i
+                className={`bi ${isMessagesActive ? "bi-chat-text-fill" : "bi-chat-text"} fs-5`}
+                aria-hidden="true"
+              />
+              <span className="flex-grow-1">Mesajlar</span>
+              {unreadMessagesCount > 0 ? (
+                <span className="badge rounded-pill rl-unread-badge">
+                  {formattedUnreadBadge}
+                </span>
+              ) : null}
             </Link>
 
             <Link
@@ -156,7 +233,7 @@ export function AppShell({ children, fullHeightViewport = false }: AppShellProps
       {/* Mobil Alt Sabit Gezinme Çubuğu */}
       <nav
         aria-label="Mobil alt gezinme"
-        className="rl-bottom-nav d-flex d-md-none align-items-center justify-content-around px-2"
+        className="rl-bottom-nav d-flex d-md-none align-items-center justify-content-around px-1"
       >
         <Link
           href="/"
@@ -188,6 +265,27 @@ export function AppShell({ children, fullHeightViewport = false }: AppShellProps
           aria-label="Yeni gönderi veya Reels paylaş"
         >
           <i className="bi bi-plus-lg" aria-hidden="true" />
+        </Link>
+
+        <Link
+          href="/messages"
+          className={`rl-bottom-nav-item ${isMessagesActive ? "rl-bottom-nav-item-active" : ""}`}
+          aria-label={
+            unreadMessagesCount > 0
+              ? `Mesajlar (${unreadMessagesCount} okunmamış)`
+              : "Mesajlar"
+          }
+        >
+          <span className="position-relative d-inline-flex">
+            <i
+              className={`bi ${isMessagesActive ? "bi-chat-text-fill" : "bi-chat-text"} fs-5`}
+              aria-hidden="true"
+            />
+            {unreadMessagesCount > 0 ? (
+              <span className="rl-bottom-unread-badge">{formattedUnreadBadge}</span>
+            ) : null}
+          </span>
+          <span>Mesajlar</span>
         </Link>
 
         <Link

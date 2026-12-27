@@ -53,6 +53,34 @@ export function formatRelativeTime(isoDate: string): string {
   }).format(new Date(timestamp));
 }
 
+export function formatMessageTime(isoDate: string): string {
+  const timestamp = Date.parse(isoDate);
+  if (Number.isNaN(timestamp)) {
+    return "";
+  }
+
+  const date = new Date(timestamp);
+  const now = new Date();
+  const isSameDay =
+    date.getFullYear() === now.getFullYear() &&
+    date.getMonth() === now.getMonth() &&
+    date.getDate() === now.getDate();
+
+  if (isSameDay) {
+    return new Intl.DateTimeFormat("tr-TR", {
+      hour: "2-digit",
+      minute: "2-digit",
+    }).format(date);
+  }
+
+  return new Intl.DateTimeFormat("tr-TR", {
+    day: "numeric",
+    month: "short",
+    hour: "2-digit",
+    minute: "2-digit",
+  }).format(date);
+}
+
 export function getInitials(displayName: string, userName?: string): string {
   const source = (displayName || userName || "R").trim();
   const parts = source.split(/\s+/).filter((p) => p.length > 0);

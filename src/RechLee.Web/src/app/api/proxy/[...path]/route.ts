@@ -13,7 +13,7 @@ import {
 
 export const dynamic = "force-dynamic";
 
-const ALLOWED_PROXY_ROOTS = new Set(["posts", "comments", "users", "admin"]);
+const ALLOWED_PROXY_ROOTS = new Set(["posts", "comments", "users", "admin", "messages"]);
 
 function validateProxySegments(rawSegments: string[] | undefined): string[] | null {
   if (!rawSegments || rawSegments.length === 0) {

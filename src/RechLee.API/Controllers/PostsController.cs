@@ -18,7 +18,7 @@ namespace RechLee.API.Controllers;
 [Route("api/v1/posts")]
 public sealed class PostsController : ControllerBase
 {
-    private const long MaxPostMultipartBytes = 56L * 1024 * 1024;
+    private const long MaxPostMultipartBytes = 70L * 1024 * 1024;
 
     private readonly IPostService _postService;
     private readonly ILikeService _likeService;
@@ -102,15 +102,19 @@ public sealed class PostsController : ControllerBase
     {
         var (fileInput, fileStream) = FormFileMapper.ToMediaUploadInput(form.File);
         var (thumbInput, thumbStream) = FormFileMapper.ToMediaUploadInput(form.Thumbnail);
+        var (audioInput, audioStream) = FormFileMapper.ToMediaUploadInput(form.AudioFile);
 
         using (fileStream)
         using (thumbStream)
+        using (audioStream)
         {
             var request = new CreatePostRequest(
                 fileInput,
                 form.Thumbnail is null ? null : thumbInput,
                 form.Caption,
-                form.DurationSeconds);
+                form.DurationSeconds,
+                form.AudioFile is null ? null : audioInput,
+                form.AudioUrl);
 
             var created = await _postService.CreatePostAsync(request, cancellationToken);
             return CreatedAtAction(nameof(GetById), new { id = created.Id }, created);

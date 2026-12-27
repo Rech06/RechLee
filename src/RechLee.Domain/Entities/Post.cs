@@ -10,6 +10,7 @@ public sealed class Post : SoftDeletableEntity
 {
     public const int MediaUrlMaxLength = 500;
     public const int ThumbnailUrlMaxLength = 500;
+    public const int AudioUrlMaxLength = 500;
     public const int CaptionMaxLength = 2200;
     public const int MaxReelsDurationSeconds = 180;
 
@@ -25,6 +26,8 @@ public sealed class Post : SoftDeletableEntity
     public string MediaUrl { get; private set; } = string.Empty;
 
     public string? ThumbnailUrl { get; private set; }
+
+    public string? AudioUrl { get; private set; }
 
     public string? Caption { get; private set; }
 
@@ -50,7 +53,8 @@ public sealed class Post : SoftDeletableEntity
         string? caption = null,
         int? durationSeconds = null,
         Guid? id = null,
-        DateTimeOffset? createdAt = null)
+        DateTimeOffset? createdAt = null,
+        string? audioUrl = null)
         : base(ResolveEntityId(id), createdAt)
     {
         if (authorId == Guid.Empty)
@@ -65,6 +69,7 @@ public sealed class Post : SoftDeletableEntity
 
         var validatedMediaUrl = ValidateRequiredUrl(mediaUrl, MediaUrlMaxLength, "Medya URL");
         var validatedCaption = ValidateCaption(caption);
+        var validatedAudioUrl = ValidateOptionalUrl(audioUrl, AudioUrlMaxLength, "Ses URL");
         string? validatedThumbnailUrl;
 
         if (mediaType == MediaType.ReelsVideo)
@@ -91,6 +96,7 @@ public sealed class Post : SoftDeletableEntity
         MediaType = mediaType;
         MediaUrl = validatedMediaUrl;
         ThumbnailUrl = validatedThumbnailUrl;
+        AudioUrl = validatedAudioUrl;
         Caption = validatedCaption;
         DurationSeconds = durationSeconds;
         LikeCount = 0;

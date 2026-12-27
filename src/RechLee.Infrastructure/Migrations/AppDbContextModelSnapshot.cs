@@ -199,6 +199,48 @@ namespace RechLee.Infrastructure.Migrations
                     b.ToTable("Comments", (string)null);
                 });
 
+            modelBuilder.Entity("RechLee.Domain.Entities.Conversation", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTimeOffset?>("LastMessageAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("LastMessagePreview")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
+                    b.Property<Guid>("ParticipantOneId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("ParticipantTwoId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTimeOffset?>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("LastMessageAt")
+                        .IsDescending()
+                        .HasDatabaseName("IX_Conversations_LastMessageAt");
+
+                    b.HasIndex("ParticipantTwoId");
+
+                    b.HasIndex("ParticipantOneId", "ParticipantTwoId")
+                        .IsUnique()
+                        .HasDatabaseName("IX_Conversations_ParticipantOneId_ParticipantTwoId");
+
+                    b.ToTable("Conversations", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_Conversations_DistinctParticipants", "\"ParticipantOneId\" <> \"ParticipantTwoId\"");
+                        });
+                });
+
             modelBuilder.Entity("RechLee.Domain.Entities.Follow", b =>
                 {
                     b.Property<Guid>("Id")
@@ -258,10 +300,74 @@ namespace RechLee.Infrastructure.Migrations
                     b.ToTable("Likes", (string)null);
                 });
 
+            modelBuilder.Entity("RechLee.Domain.Entities.Message", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Content")
+                        .IsRequired()
+                        .HasMaxLength(2000)
+                        .HasColumnType("character varying(2000)");
+
+                    b.Property<Guid>("ConversationId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTimeOffset?>("DeletedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<bool>("IsDeleted")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(false);
+
+                    b.Property<bool>("IsRead")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(false);
+
+                    b.Property<DateTimeOffset?>("ReadAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid>("RecipientId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("SenderId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTimeOffset?>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("SenderId");
+
+                    b.HasIndex("RecipientId", "IsRead")
+                        .HasDatabaseName("IX_Messages_RecipientId_IsRead")
+                        .HasFilter("\"IsDeleted\" = false");
+
+                    b.HasIndex("ConversationId", "CreatedAt", "Id")
+                        .IsDescending(false, true, true)
+                        .HasDatabaseName("IX_Messages_ConversationId_CreatedAt_Id")
+                        .HasFilter("\"IsDeleted\" = false");
+
+                    b.ToTable("Messages", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_Messages_DistinctParticipants", "\"SenderId\" <> \"RecipientId\"");
+                        });
+                });
+
             modelBuilder.Entity("RechLee.Domain.Entities.Post", b =>
                 {
                     b.Property<Guid>("Id")
                         .HasColumnType("uuid");
+
+                    b.Property<string>("AudioUrl")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)");
 
                     b.Property<Guid>("AuthorId")
                         .HasColumnType("uuid");
@@ -584,6 +690,25 @@ namespace RechLee.Infrastructure.Migrations
                     b.Navigation("Post");
                 });
 
+            modelBuilder.Entity("RechLee.Domain.Entities.Conversation", b =>
+                {
+                    b.HasOne("RechLee.Domain.Entities.UserProfile", "ParticipantOne")
+                        .WithMany()
+                        .HasForeignKey("ParticipantOneId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("RechLee.Domain.Entities.UserProfile", "ParticipantTwo")
+                        .WithMany()
+                        .HasForeignKey("ParticipantTwoId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("ParticipantOne");
+
+                    b.Navigation("ParticipantTwo");
+                });
+
             modelBuilder.Entity("RechLee.Domain.Entities.Follow", b =>
                 {
                     b.HasOne("RechLee.Domain.Entities.UserProfile", "Follower")
@@ -622,6 +747,33 @@ namespace RechLee.Infrastructure.Migrations
                     b.Navigation("User");
                 });
 
+            modelBuilder.Entity("RechLee.Domain.Entities.Message", b =>
+                {
+                    b.HasOne("RechLee.Domain.Entities.Conversation", "Conversation")
+                        .WithMany("Messages")
+                        .HasForeignKey("ConversationId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("RechLee.Domain.Entities.UserProfile", "Recipient")
+                        .WithMany()
+                        .HasForeignKey("RecipientId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("RechLee.Domain.Entities.UserProfile", "Sender")
+                        .WithMany()
+                        .HasForeignKey("SenderId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Conversation");
+
+                    b.Navigation("Recipient");
+
+                    b.Navigation("Sender");
+                });
+
             modelBuilder.Entity("RechLee.Domain.Entities.Post", b =>
                 {
                     b.HasOne("RechLee.Domain.Entities.UserProfile", "Author")
@@ -654,6 +806,11 @@ namespace RechLee.Infrastructure.Migrations
             modelBuilder.Entity("RechLee.Domain.Entities.Comment", b =>
                 {
                     b.Navigation("Replies");
+                });
+
+            modelBuilder.Entity("RechLee.Domain.Entities.Conversation", b =>
+                {
+                    b.Navigation("Messages");
                 });
 
             modelBuilder.Entity("RechLee.Domain.Entities.Post", b =>

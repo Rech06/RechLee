@@ -59,6 +59,7 @@ export function PostDetailModal({
   const isOwner = user?.id === post.author.id;
   const safeMediaUrl = isSafeMediaUrl(post.mediaUrl) ? post.mediaUrl : null;
   const safePosterUrl = isSafeMediaUrl(post.thumbnailUrl) ? post.thumbnailUrl : undefined;
+  const safeAudioUrl = isSafeMediaUrl(post.audioUrl) ? post.audioUrl : null;
 
   const handleToggleLike = async () => {
     if (!user) {
@@ -262,6 +263,33 @@ export function PostDetailModal({
               </div>
             )}
           </div>
+
+          {safeAudioUrl && post.mediaType === "Photo" ? (
+            <div className="px-3 pt-3 pb-2 border-top border-secondary-subtle rl-surface-elevated">
+              <div className="d-flex align-items-center gap-2 mb-2">
+                <span className="rl-music-badge badge rounded-pill d-inline-flex align-items-center gap-1">
+                  <i className="bi bi-music-note-beamed" aria-hidden="true" />
+                  <span>Arka Plan Müziği</span>
+                </span>
+              </div>
+              <audio
+                key={safeAudioUrl}
+                controls
+                autoPlay
+                loop
+                src={safeAudioUrl}
+                className="w-100"
+                preload="metadata"
+              />
+            </div>
+          ) : safeAudioUrl ? (
+            <div className="px-3 pt-2">
+              <span className="rl-music-badge badge rounded-pill d-inline-flex align-items-center gap-1">
+                <i className="bi bi-music-note-beamed" aria-hidden="true" />
+                <span>Arka Plan Müziği</span>
+              </span>
+            </div>
+          ) : null}
 
           {/* Alt Etkileşim & Açıklama */}
           <div className="p-3 d-flex flex-column gap-2">

@@ -114,6 +114,7 @@ public sealed class PostService : IPostService
 
         var storedMedia = await _mediaStorageService.SavePostMediaAsync(request.File, cancellationToken);
         string? thumbnailUrl = null;
+        string? uploadedAudioUrl = null;
 
         try
         {
@@ -122,13 +123,22 @@ public sealed class PostService : IPostService
                 thumbnailUrl = await _mediaStorageService.SaveThumbnailAsync(request.Thumbnail, cancellationToken);
             }
 
+            if (request.AudioFile is not null)
+            {
+                uploadedAudioUrl = await _mediaStorageService.SaveAudioAsync(request.AudioFile, cancellationToken);
+            }
+
+            var resolvedAudioUrl = uploadedAudioUrl
+                ?? (string.IsNullOrWhiteSpace(request.AudioUrl) ? null : request.AudioUrl.Trim());
+
             var post = new Post(
                 currentUserId,
                 storedMedia.MediaType,
                 storedMedia.UrlPath,
                 thumbnailUrl,
                 request.Caption,
-                request.DurationSeconds);
+                request.DurationSeconds,
+                audioUrl: resolvedAudioUrl);
 
             await _postRepository.AddAsync(post, cancellationToken);
             await _unitOfWork.SaveChangesAsync(cancellationToken);
@@ -140,6 +150,7 @@ public sealed class PostService : IPostService
         {
             _mediaStorageService.TryDeleteMedia(storedMedia.UrlPath);
             _mediaStorageService.TryDeleteMedia(thumbnailUrl);
+            _mediaStorageService.TryDeleteMedia(uploadedAudioUrl);
             throw;
         }
     }

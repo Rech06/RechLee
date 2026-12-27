@@ -339,4 +339,96 @@ public sealed class DomainEntityTests
         Assert.Throws<DomainException>(() => profile.UpdateUserName("   "));
         Assert.Throws<DomainException>(() => profile.UpdateProfile("Valid", new string('b', UserProfile.BioMaxLength + 1)));
     }
+
+    [Fact]
+    public void Post_WhenAudioUrlProvided_ShouldTrimAndValidateMaxLength()
+    {
+        // Arrange
+        var authorId = Guid.NewGuid();
+        var oversizedAudioUrl = "https://cdn.example.com/" + new string('a', Post.AudioUrlMaxLength);
+
+        // Act
+        var postWithAudio = new Post(
+            authorId,
+            MediaType.Photo,
+            "/api/v1/media/photos/photo.jpg",
+            audioUrl: "  /audio/sample-track.mp3  ");
+        var postWithBlankAudio = new Post(
+            authorId,
+            MediaType.Photo,
+            "/api/v1/media/photos/photo2.jpg",
+            audioUrl: "   ");
+
+        // Assert
+        Assert.Equal("/audio/sample-track.mp3", postWithAudio.AudioUrl);
+        Assert.Null(postWithBlankAudio.AudioUrl);
+        Assert.Throws<DomainException>(() => new Post(
+            authorId,
+            MediaType.Photo,
+            "/api/v1/media/photos/photo3.jpg",
+            audioUrl: oversizedAudioUrl));
+    }
+
+    [Fact]
+    public void Conversation_ShouldNormalizeParticipantsAndEnforceInvariants()
+    {
+        // Arrange
+        var userA = Guid.Parse("ffffffff-ffff-ffff-ffff-ffffffffffff");
+        var userB = Guid.Parse("11111111-1111-1111-1111-111111111111");
+        var longContent = new string('m', Conversation.LastMessagePreviewMaxLength + 50);
+        var utcNow = new DateTimeOffset(2026, 12, 20, 12, 0, 0, TimeSpan.FromHours(3));
+
+        // Act
+        var conversation = new Conversation(userA, userB);
+        conversation.UpdateLastMessage($"  {longContent}  ", utcNow);
+
+        // Assert
+        Assert.Equal(userB, conversation.ParticipantOneId);
+        Assert.Equal(userA, conversation.ParticipantTwoId);
+        Assert.True(conversation.IsParticipant(userA));
+        Assert.True(conversation.IsParticipant(userB));
+        Assert.False(conversation.IsParticipant(Guid.NewGuid()));
+        Assert.Equal(userB, conversation.GetOtherParticipantId(userA));
+        Assert.Equal(userA, conversation.GetOtherParticipantId(userB));
+        Assert.Equal(Conversation.LastMessagePreviewMaxLength, conversation.LastMessagePreview!.Length);
+        Assert.Equal(utcNow.ToUniversalTime(), conversation.LastMessageAt);
+
+        Assert.Throws<DomainException>(() => new Conversation(userA, userA));
+        Assert.Throws<DomainException>(() => new Conversation(Guid.Empty, userA));
+        Assert.Throws<DomainException>(() => new Conversation(userA, Guid.Empty));
+        Assert.Throws<DomainException>(() => conversation.GetOtherParticipantId(Guid.NewGuid()));
+        Assert.Throws<DomainException>(() => conversation.UpdateLastMessage("   ", utcNow));
+    }
+
+    [Fact]
+    public void Message_ShouldValidateInvariantsAndMarkAsReadIdempotently()
+    {
+        // Arrange
+        var conversationId = Guid.NewGuid();
+        var senderId = Guid.NewGuid();
+        var recipientId = Guid.NewGuid();
+        var firstReadAt = new DateTimeOffset(2026, 12, 20, 14, 0, 0, TimeSpan.FromHours(3));
+        var secondReadAt = firstReadAt.AddMinutes(10);
+
+        // Act
+        var message = new Message(conversationId, senderId, recipientId, "  Merhaba dünya!  ");
+        message.MarkAsRead(firstReadAt);
+        message.MarkAsRead(secondReadAt);
+
+        // Assert
+        Assert.Equal("Merhaba dünya!", message.Content);
+        Assert.True(message.IsRead);
+        Assert.Equal(firstReadAt.ToUniversalTime(), message.ReadAt);
+
+        Assert.Throws<DomainException>(() => new Message(Guid.Empty, senderId, recipientId, "Hi"));
+        Assert.Throws<DomainException>(() => new Message(conversationId, Guid.Empty, recipientId, "Hi"));
+        Assert.Throws<DomainException>(() => new Message(conversationId, senderId, Guid.Empty, "Hi"));
+        Assert.Throws<DomainException>(() => new Message(conversationId, senderId, senderId, "Self"));
+        Assert.Throws<DomainException>(() => new Message(conversationId, senderId, recipientId, "   "));
+        Assert.Throws<DomainException>(() => new Message(
+            conversationId,
+            senderId,
+            recipientId,
+            new string('z', Message.ContentMaxLength + 1)));
+    }
 }

@@ -34,6 +34,7 @@ export interface PostDto {
   mediaType: MediaType;
   mediaUrl: string;
   thumbnailUrl: string | null;
+  audioUrl: string | null;
   caption: string | null;
   durationSeconds: number | null;
   createdAt: string;
@@ -137,4 +138,46 @@ export interface UpdateProfilePayload {
 export interface CreateCommentPayload {
   content: string;
   parentCommentId?: string | null;
+}
+
+export interface MessageParticipantDto {
+  id: string;
+  userName: string;
+  displayName: string;
+  avatarUrl: string | null;
+}
+
+export interface ConversationDto {
+  id: string;
+  otherUser: MessageParticipantDto;
+  lastMessageAt: string | null;
+  lastMessagePreview: string | null;
+  unreadCount: number;
+  createdAt: string;
+}
+
+export interface MessageDto {
+  id: string;
+  conversationId: string;
+  senderId: string;
+  recipientId: string;
+  content: string;
+  isRead: boolean;
+  readAt: string | null;
+  createdAt: string;
+}
+
+export interface SendMessagePayload {
+  recipientId: string;
+  content: string;
+}
+
+export interface MarkConversationReadResponseDto {
+  conversationId: string;
+  markedCount: number;
+  readAt: string;
+}
+
+export interface UnreadMessagesCountDto {
+  unreadCount: number;
 }

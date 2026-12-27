@@ -7,8 +7,8 @@ import {
 
 export const dynamic = "force-dynamic";
 
-const ALLOWED_BUCKETS = new Set(["videos", "photos", "thumbnails", "avatars"]);
-const SAFE_MEDIA_FILE_REGEX = /^[a-fA-F0-9]{32}\.(mp4|webm|jpg|jpeg|png|webp)$/;
+const ALLOWED_BUCKETS = new Set(["videos", "photos", "thumbnails", "avatars", "audios"]);
+const SAFE_MEDIA_FILE_REGEX = /^[a-fA-F0-9]{32}\.(mp4|webm|jpg|jpeg|png|webp|mp3|wav|m4a)$/;
 
 const PASSTHROUGH_RESPONSE_HEADERS = [
   "content-type",

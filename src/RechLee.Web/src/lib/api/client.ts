@@ -2,17 +2,22 @@ import { extractProblemDetailsFromUnknown } from "@/lib/utils/problem-details";
 import type {
   AuthUserDto,
   CommentDto,
+  ConversationDto,
   CreateCommentPayload,
   CursorPagedResponse,
   FeedType,
   FollowStatusDto,
   LikeStatusDto,
   LoginPayload,
+  MarkConversationReadResponseDto,
   MediaType,
+  MessageDto,
   PostDto,
   ProblemDetails,
   RegisterPayload,
+  SendMessagePayload,
   SessionResponse,
+  UnreadMessagesCountDto,
   UpdateProfilePayload,
   UserProfileDto,
   UserSummaryDto,
@@ -366,3 +371,72 @@ export const usersApi = {
     );
   },
 };
+
+export const messagesApi = {
+  async getConversations(
+    cursor?: string | null,
+    limit = 20,
+  ): Promise<CursorPagedResponse<ConversationDto>> {
+    const query = new URLSearchParams({ limit: String(limit) });
+    if (cursor) {
+      query.set("cursor", cursor);
+    }
+    return requestJson<CursorPagedResponse<ConversationDto>>(
+      `/api/proxy/messages/conversations?${query.toString()}`,
+    );
+  },
+
+  async getUnreadCount(): Promise<UnreadMessagesCountDto> {
+    return requestJson<UnreadMessagesCountDto>("/api/proxy/messages/unread-count");
+  },
+
+  async getWithUser(
+    otherUserId: string,
+    cursor?: string | null,
+    limit = 30,
+  ): Promise<CursorPagedResponse<MessageDto>> {
+    const query = new URLSearchParams({ limit: String(limit) });
+    if (cursor) {
+      query.set("cursor", cursor);
+    }
+    return requestJson<CursorPagedResponse<MessageDto>>(
+      `/api/proxy/messages/with/${encodeURIComponent(otherUserId)}?${query.toString()}`,
+    );
+  },
+
+  async getConversationMessages(
+    conversationId: string,
+    cursor?: string | null,
+    limit = 30,
+  ): Promise<CursorPagedResponse<MessageDto>> {
+    const query = new URLSearchParams({ limit: String(limit) });
+    if (cursor) {
+      query.set("cursor", cursor);
+    }
+    return requestJson<CursorPagedResponse<MessageDto>>(
+      `/api/proxy/messages/conversations/${encodeURIComponent(conversationId)}/messages?${query.toString()}`,
+    );
+  },
+
+  async send(payload: SendMessagePayload): Promise<MessageDto> {
+    return requestJson<MessageDto>("/api/proxy/messages", {
+      method: "POST",
+      body: JSON.stringify(payload),
+    });
+  },
+
+  async markRead(conversationId: string): Promise<MarkConversationReadResponseDto> {
+    return requestJson<MarkConversationReadResponseDto>(
+      `/api/proxy/messages/conversations/${encodeURIComponent(conversationId)}/read`,
+      { method: "POST" },
+    );
+  },
+};
+
+export const MESSAGES_UPDATED_EVENT = "rechlee:messages-updated";
+
+export function dispatchMessagesUpdatedEvent(): void {
+  if (typeof window !== "undefined") {
+    window.dispatchEvent(new CustomEvent(MESSAGES_UPDATED_EVENT));
+  }
+}

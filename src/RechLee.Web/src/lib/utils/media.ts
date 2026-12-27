@@ -1,12 +1,55 @@
 export const MAX_PHOTO_BYTES = 10 * 1024 * 1024;
 export const MAX_VIDEO_BYTES = 50 * 1024 * 1024;
 export const MAX_AVATAR_BYTES = 5 * 1024 * 1024;
+export const MAX_AUDIO_BYTES = 15 * 1024 * 1024;
 export const MAX_REELS_DURATION_SECONDS = 180;
+
+export const ALLOWED_AUDIO_EXTENSIONS = [".mp3", ".wav", ".m4a"] as const;
 
 const ALLOWED_IMAGE_EXTENSIONS = new Set([".jpg", ".jpeg", ".png", ".webp"]);
 const ALLOWED_VIDEO_EXTENSIONS = new Set([".mp4", ".webm"]);
+const ALLOWED_AUDIO_EXTENSION_SET = new Set<string>(ALLOWED_AUDIO_EXTENSIONS);
 const ALLOWED_IMAGE_MIME = new Set(["image/jpeg", "image/png", "image/webp"]);
 const ALLOWED_VIDEO_MIME = new Set(["video/mp4", "video/webm"]);
+const ALLOWED_AUDIO_MIME = new Set([
+  "audio/mpeg",
+  "audio/mp3",
+  "audio/wav",
+  "audio/x-wav",
+  "audio/wave",
+  "audio/mp4",
+  "audio/x-m4a",
+  "audio/m4a",
+  "audio/aac",
+]);
+
+export interface PresetAudioTrack {
+  id: string;
+  title: string;
+  subtitle: string;
+  url: string;
+}
+
+export const PRESET_AUDIO_TRACKS: readonly PresetAudioTrack[] = [
+  {
+    id: "chill-beat",
+    title: "Chill Beat",
+    subtitle: "Lo-fi sıcak ritim",
+    url: "/audio/chill-beat.wav",
+  },
+  {
+    id: "synth-pulse",
+    title: "Synth Pulse",
+    subtitle: "Enerjik arpej",
+    url: "/audio/synth-pulse.wav",
+  },
+  {
+    id: "ambient-loop",
+    title: "Ambient Loop",
+    subtitle: "Atmosferik akor",
+    url: "/audio/ambient-loop.wav",
+  },
+];
 
 export function getFileExtension(fileName: string): string {
   const dotIndex = fileName.lastIndexOf(".");
@@ -102,27 +145,96 @@ export function validateAvatarFile(file: File): string | null {
   return null;
 }
 
+export function validateAudioFile(file: File): string | null {
+  if (isSvgFile(file)) {
+    return "SVG dosyaları güvenlik nedeniyle yasaktır.";
+  }
+
+  const ext = getFileExtension(file.name);
+  const mime = file.type.toLowerCase();
+  if (!ALLOWED_AUDIO_EXTENSION_SET.has(ext) || (mime && !ALLOWED_AUDIO_MIME.has(mime))) {
+    return "Ses dosyası yalnızca .mp3, .wav veya .m4a olabilir.";
+  }
+
+  if (file.size <= 0) {
+    return "Seçilen ses dosyası boş olamaz.";
+  }
+
+  if (file.size > MAX_AUDIO_BYTES) {
+    return "Ses dosyası en fazla 15 MB olabilir.";
+  }
+
+  return null;
+}
+
+function hasUnsafeUrlSequences(value: string): boolean {
+  const lower = value.toLowerCase();
+  return (
+    /[\r\n\0]/.test(value) ||
+    value.includes("\\") ||
+    value.includes("..") ||
+    lower.includes("%2e") ||
+    lower.startsWith("//") ||
+    lower.includes("javascript:") ||
+    lower.includes("data:") ||
+    lower.includes("vbscript:")
+  );
+}
+
+export function isPresetAudioUrl(value: string | null | undefined): boolean {
+  if (!value) {
+    return false;
+  }
+  const trimmed = value.trim();
+  return PRESET_AUDIO_TRACKS.some((track) => track.url === trimmed);
+}
+
+export function isValidExternalAudioUrl(value: string | null | undefined): boolean {
+  if (!value) {
+    return false;
+  }
+
+  const trimmed = value.trim();
+  if (trimmed.length === 0 || hasUnsafeUrlSequences(trimmed)) {
+    return false;
+  }
+
+  if (!URL.canParse(trimmed)) {
+    return false;
+  }
+
+  const parsed = new URL(trimmed);
+  return (
+    parsed.protocol === "https:" &&
+    parsed.hostname.length > 0 &&
+    !parsed.pathname.includes("..")
+  );
+}
+
 export function isSafeMediaUrl(url: string | null | undefined): url is string {
   if (!url) {
     return false;
   }
 
   const trimmed = url.trim();
-  if (trimmed.length === 0) {
+  if (trimmed.length === 0 || hasUnsafeUrlSequences(trimmed)) {
     return false;
   }
 
-  if (trimmed.startsWith("/") && !trimmed.startsWith("//")) {
+  if (trimmed.startsWith("/api/") || trimmed.startsWith("/audio/")) {
     return true;
   }
 
-  if (trimmed.startsWith("blob:")) {
-    return true;
+  if (trimmed.toLowerCase().startsWith("blob:")) {
+    return URL.canParse(trimmed) && new URL(trimmed).protocol === "blob:";
   }
 
   if (URL.canParse(trimmed)) {
     const parsed = new URL(trimmed);
-    return parsed.protocol === "https:" || parsed.protocol === "http:";
+    return (
+      (parsed.protocol === "https:" || parsed.protocol === "http:") &&
+      !parsed.pathname.includes("..")
+    );
   }
 
   return false;

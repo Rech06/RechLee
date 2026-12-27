@@ -353,20 +353,30 @@ export default function UserProfilePage() {
                               </button>
                             </>
                           ) : (
-                            <button
-                              type="button"
-                              className={`btn rl-btn-touch px-4 ${
-                                profile.isFollowingByMe
-                                  ? "btn-outline-secondary"
-                                  : "rl-btn-accent"
-                              }`}
-                              onClick={() => void handleToggleFollow()}
-                              disabled={isFollowPending}
-                            >
-                              {profile.isFollowingByMe
-                                ? "Takip Ediliyor"
-                                : "Takip Et"}
-                            </button>
+                            <>
+                              <button
+                                type="button"
+                                className={`btn rl-btn-touch px-4 ${
+                                  profile.isFollowingByMe
+                                    ? "btn-outline-secondary"
+                                    : "rl-btn-accent"
+                                }`}
+                                onClick={() => void handleToggleFollow()}
+                                disabled={isFollowPending}
+                              >
+                                {profile.isFollowingByMe
+                                  ? "Takip Ediliyor"
+                                  : "Takip Et"}
+                              </button>
+                              <Link
+                                href={`/messages?username=${encodeURIComponent(profile.userName)}`}
+                                className="btn btn-outline-light rl-btn-touch px-3 d-inline-flex align-items-center gap-2"
+                                aria-label={`@${profile.userName} kullanıcısına mesaj gönder`}
+                              >
+                                <i className="bi bi-chat-text" aria-hidden="true" />
+                                <span>Mesaj Gönder</span>
+                              </Link>
+                            </>
                           )}
                         </div>
                       </div>
